@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./loopback";
 import envelope from "../public/shopsense-ai-model.json";
 
 // SS-01..SS-03 against the isolated local API (synthetic feed), in whichever data mode the build selected.
@@ -149,7 +150,6 @@ test("the staff page reports the real feed counts from the API", async ({ page }
 });
 
 test("match, link and comparison chips meet text contrast in both themes", async ({ page }, testInfo) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:|\[::1\]:)/, (route) => route.abort());
   await openDiscovery(page);
   await page.getByRole("searchbox").fill("black headphones");
   await page.getByRole("button", { name: copy.searchAction }).click();
@@ -244,7 +244,6 @@ test("the v1 fallback handles a 501 offer profile and keeps browsing, search and
 });
 
 test("shopper and staff use bundled content and retry the current content model", async ({ page }) => {
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:|\[::1\]:)/, (route) => route.abort());
   for (const path of ["/", "/staff"]) {
     let attempts = 0;
     const bundleHeading = path === "/" ? copy.catalogTitle : copy.staffTitle;

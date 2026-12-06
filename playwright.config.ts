@@ -15,6 +15,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: frontendUrl,
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -33,6 +34,8 @@ export default defineConfig({
         SHOPSENSE_AI_FALLBACK_PROVIDER: "none",
         SHOPSENSE_STORAGE: "sqlite",
         SHOPSENSE_ALLOWED_ORIGINS: frontendUrl,
+        // All browser scenarios share one isolated API and one loopback rate-limit bucket.
+        API_RATE_LIMIT_MAX: "300",
       },
     },
     {

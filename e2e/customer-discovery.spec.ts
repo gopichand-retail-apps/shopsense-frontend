@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./loopback";
 import envelope from "../public/shopsense-ai-model.json";
 
 test("customer refines a search, finds its aisle, saves it, compares it and returns to browsing", async ({ page }) => {

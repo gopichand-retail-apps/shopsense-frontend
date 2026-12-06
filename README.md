@@ -129,7 +129,7 @@ Known release gaps: Shopper/catalog-editor identity and authorization are not es
 The API owns 308 synthetic products. Browsing fetches 24 rows at a time, with category-aware paging and
 bounded ID resolution for saved/compared products outside the first page. The strict public content model
 still owns copy and original seed fixtures; the 300 added catalog rows remain in the API artifact.
-Three reviewed, downloaded Pexels photographs cover matching black shirts, women's black dresses, and black headphones. Their local files, checksums, attribution, and reference-photo labels are included. Other sample images remain SVG illustrations; original remote image records remain.
+Three reviewed Pexels photographs cover matching black shirts, women's black dresses, and black headphones. Their local files, checksums, attribution, and reference-photo labels are included. Other sample products use bundled illustrations. The eight original seed products also use bundled illustrations when an older database still returns their original artwork URLs.
 
 Try `black dress`, `black dress for men`, `black shirt`, or `headphones under $100`. The API applies
 structured filters before automatically requested AI selection. SpeechRecognition/webkitSpeechRecognition starts only
