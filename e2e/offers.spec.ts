@@ -148,6 +148,62 @@ test("the staff page reports the real feed counts from the API", async ({ page }
   await expect(page.getByText(copy.staffLocalNotice)).toBeVisible();
 });
 
+test("match, link and comparison chips meet text contrast in both themes", async ({ page }, testInfo) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:|\[::1\]:)/, (route) => route.abort());
+  await openDiscovery(page);
+  await page.getByRole("searchbox").fill("black headphones");
+  await page.getByRole("button", { name: copy.searchAction }).click();
+  const cards = page.getByTestId("product-card");
+  const link = cards.first().locator(".match-link").first();
+  await link.click();
+
+  const evidence: Record<string, number> = {};
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await page.getByRole("button", { name: copy.themeToggle }).click();
+    await expect(page.locator(".shop-shell")).toHaveAttribute("data-theme", theme);
+    for (const selector of [".match-details ul li:not(:has(button))", ".match-link", ".stored-attributes li"]) {
+      evidence[`${theme} ${selector}`] = await minimumTextContrast(page.locator(selector).filter({ visible: true }));
+    }
+  }
+
+  for (const index of [0, 1])
+    await cards
+      .nth(index)
+      .getByRole("button", { name: /^Compare:/ })
+      .click();
+  await page.locator(".compare-launch").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  evidence["dark comparison chips"] = await minimumTextContrast(dialog.locator("li"));
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: copy.themeToggle }).click();
+  await page.locator(".compare-launch").click();
+  await expect(dialog).toBeVisible();
+  evidence["light comparison chips"] = await minimumTextContrast(dialog.locator("li"));
+  await testInfo.attach("chip text contrast", { body: JSON.stringify(evidence), contentType: "application/json" });
+  expect(Object.entries(evidence).filter(([, ratio]) => ratio < 4.5)).toEqual([]);
+});
+
+async function minimumTextContrast(chips: Locator) {
+  await expect(chips.first()).toBeVisible();
+  return chips.evaluateAll((nodes) => {
+    function luminance(color: string) {
+      const channels = (color.match(/\d+/g) ?? []).map((channel) => Number(channel) / 255);
+      const [red, green, blue] = channels.map((value) =>
+        value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    }
+    return Math.min(
+      ...nodes.map((node) => {
+        const colors = getComputedStyle(node);
+        const values = [luminance(colors.color), luminance(colors.backgroundColor)];
+        return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+      }),
+    );
+  });
+}
+
 test("the v1 fallback handles a 501 offer profile and keeps browsing, search and comparison usable", async ({
   page,
 }) => {

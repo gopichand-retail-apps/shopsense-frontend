@@ -126,6 +126,16 @@ The active model is [public/shopsense-ai-model.json](../public/shopsense-ai-mode
 
 The shopper remembers `501 OFFERS_NOT_SUPPORTED` for the current API base and browser tab session. Browse, search, saved-item lookup, and comparison then read the existing v1 catalog. Category and page parameters still apply; the v1 listing has no total, so browsing continues until a short page. Search passes the common catalog filters. The workspace shows one live-stock notice and suppresses stock controls, availability, and offer freshness, including on results already in memory when the capability changes. Staff feed status continues to use v2.
 
+### Chip contrast
+
+| Text and background | Light before → after | Dark before → after |
+| --- | --- | --- |
+| Plain match chips and unhighlighted stored attributes | 10.50:1 → 10.50:1 | 1.07:1 → 9.89:1 |
+| Linked match chips and highlighted stored attributes | 10.50:1 → 10.50:1 | 9.89:1 → 9.89:1 |
+| Comparison attribute chips | 10.50:1 → 10.50:1 | 1.07:1 → 9.89:1 |
+
+The shared foreground token resolves to `#173a32` on `#e5eee7` in light mode and `#e9eee9` on `#293d32` in dark mode. Chromium checks the computed text and background colors against 4.5:1 in both themes.
+
 ## 5. Primary workflows and recovery
 
 ### Ten User Flows

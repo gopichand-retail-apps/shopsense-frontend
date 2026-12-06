@@ -98,6 +98,8 @@ API failures map stable error codes to model copy; backend-provided message text
 
 When the API returns `501 OFFERS_NOT_SUPPORTED`, shopper browse, search, saved-item lookup, and comparison use the v1 catalog for the rest of the tab session. This supports the Postgres profile. The shopper sees one notice about live stock, and the store selector, stock filter, and stock claims are hidden.
 
+Match, linked evidence, and comparison chips meet the 4.5:1 text contrast target in light and dark themes. See the [contrast measurements](docs/architecture.md#chip-contrast).
+
 Store stock (SS-01 to SS-03): browse, saved/compare lookups and search use the backend's read-only `/api/v2`
 offer routes; health, feedback and store layout stay on `/api/v1`. A store picker, kept in memory only, anchors
 discovery. Cards show offer currency, SKU and availability at that store, and missing or stale stock never reads as

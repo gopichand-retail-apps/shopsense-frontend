@@ -49,6 +49,7 @@ summary:focus-visible {
   --forest: #214e3f;
   --forest-deep: #173a32;
   --forest-soft: #e5eee7;
+  --chip-ink: var(--forest-deep);
   --coral: #c76149;
   --gold: #c39a4e;
 }
@@ -75,6 +76,7 @@ summary:focus-visible {
   --forest: #8dbb9e;
   --forest-deep: #173a32;
   --forest-soft: #293d32;
+  --chip-ink: var(--ink);
   --coral: #e18b72;
   --gold: #d3b167;
 }
