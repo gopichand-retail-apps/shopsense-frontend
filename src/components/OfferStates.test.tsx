@@ -32,6 +32,90 @@ function mockApi(overrides: Record<string, Handler> = {}) {
 }
 const text = (key: string) => String(model.copy[key]);
 const serverError = () => jsonResponse({ error: { code: "INTERNAL_ERROR" } }, 500);
+const unsupported = () => jsonResponse({ error: { code: "OFFERS_NOT_SUPPORTED" } }, 501);
+const v1Search = () =>
+  jsonResponse(
+    offerSearch(
+      "pack",
+      products.slice(0, 2).map((product) => ({ ...product, matchTags: undefined })),
+    ),
+  );
+
+it("browses, searches and compares v1 products with one stock notice per page", async () => {
+  const fetchMock = mockApi({
+    "/api/v2/locations": unsupported,
+    "/api/v2/catalog": unsupported,
+    "/api/v2/search": unsupported,
+    "/api/v1/catalog": () => jsonResponse({ data: products }),
+    "/api/v1/search": v1Search,
+  });
+  const user = userEvent.setup();
+  const view = render(<ShopperApp />);
+  const notice = "Live stock is unavailable with this catalog.";
+  const firstCard = await screen.findByRole("heading", { name: products[0].name });
+  expect(firstCard.closest("article")).not.toHaveTextContent(/in stock/i);
+  const stockStatus = screen.getByText(notice);
+  expect(stockStatus).toHaveAttribute("role", "status");
+  expect(screen.queryByRole("checkbox", { name: text("availableOnlyFilter") })).not.toBeInTheDocument();
+
+  await user.type(screen.getByRole("searchbox"), "a light daypack");
+  await user.click(screen.getByRole("button", { name: text("searchAction") }));
+  await screen.findByRole("heading", { name: text("resultsTitle") });
+  const firstResult = screen.getByRole("heading", { name: products[0].name }).closest("article")!;
+  await user.click(within(firstResult).getByText(/Stored attributes/));
+  expect(firstResult.querySelector("details")).toBeVisible();
+  expect(firstResult).not.toHaveTextContent(/in stock/i);
+  for (const product of products.slice(0, 2)) {
+    await user.click(screen.getByRole("button", { name: `${text("compare")}: ${product.name}` }));
+  }
+  await user.click(screen.getAllByRole("button", { name: new RegExp(text("compareSelected")) })[0]!);
+  const comparison = await screen.findByRole("dialog");
+  expect(comparison).not.toHaveTextContent(/in stock|availability/i);
+  expect(screen.queryAllByTestId("availability")).toHaveLength(0);
+  expect(screen.getByText(notice)).toBe(stockStatus);
+  expect(screen.getAllByText(notice)).toHaveLength(1);
+  expect(fetchMock.mock.calls.some(([input]) => searchParamsOf(input).has("ids"))).toBe(true);
+
+  view.unmount();
+  render(<ShopperApp />);
+  await screen.findByRole("heading", { name: products[0].name });
+  expect(
+    fetchMock.mock.calls.map(([input]) => pathnameOf(input)).filter((path) => path.startsWith("/api/v2/")),
+  ).toEqual(["/api/v2/locations"]);
+});
+
+it.each(["catalog", "search", "compare"])("starts the v1 fallback when the %s request returns 501", async (action) => {
+  const fetchMock = mockApi({
+    "/api/v2/catalog": (input) => {
+      const idLookup = searchParamsOf(input).has("ids");
+      return action === (idLookup ? "compare" : "catalog") ? unsupported() : jsonResponse(offerPage());
+    },
+    "/api/v2/search": unsupported,
+    "/api/v1/catalog": () => jsonResponse({ data: products.slice(0, 2) }),
+    "/api/v1/search": v1Search,
+  });
+  const user = userEvent.setup();
+  render(<ShopperApp />);
+  await screen.findByRole("heading", { name: products[0].name });
+  if (action === "search") {
+    await user.click(screen.getByRole("checkbox", { name: text("availableOnlyFilter") }));
+    await user.type(screen.getByRole("searchbox"), "a light daypack");
+    await user.click(screen.getByRole("button", { name: text("searchAction") }));
+    await screen.findByRole("heading", { name: text("resultsTitle") });
+    const fallback = fetchMock.mock.calls.find(([input]) => pathnameOf(input) === "/api/v1/search");
+    expect(JSON.parse(String(fallback?.[1]?.body))).toEqual({ query: "a light daypack", useAi: true });
+  }
+  if (action === "compare") {
+    for (const product of products.slice(0, 2)) {
+      await user.click(screen.getByRole("button", { name: `${text("compare")}: ${product.name}` }));
+    }
+    await user.click(screen.getByRole("button", { name: text("compareSelected") }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(products[1].name);
+    expect(fetchMock.mock.calls.some(([input]) => pathnameOf(input) === "/api/v1/catalog")).toBe(true);
+  }
+  expect(await screen.findByText("Live stock is unavailable with this catalog.")).toBeInTheDocument();
+  expect(screen.queryAllByTestId("availability")).toHaveLength(0);
+});
 
 it("keeps browsing without stock claims when stores cannot be loaded", async () => {
   const withoutStore = offerProducts.map((product) => ({ ...product, availability: null }));

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import type { LocationsStatus } from "@/components/LocationPicker";
-import { getHealth, getLocations, getOfferCatalog, getOffersByIds, loadModel } from "@/lib/api";
+import { createShopperCatalog, getHealth, loadModel, type ShopperCatalogApi } from "@/lib/api";
 import type { CatalogFreshness, CatalogProduct, PublicModel, StoreLocation, ThemeMode } from "@/lib/model";
 import { userFacingErrorCopy } from "@/lib/user-facing-error-copy";
 
@@ -10,10 +10,12 @@ type Setter<T> = Dispatch<SetStateAction<T>>;
 
 export interface ShopperBootstrap {
   model: PublicModel | null;
+  catalogApi: ShopperCatalogApi;
+  catalogOnly: boolean;
   loadError: boolean;
   catalog: CatalogProduct[];
-  catalogTotal: number;
-  setCatalogTotal: Dispatch<SetStateAction<number>>;
+  catalogTotal: number | null;
+  setCatalogTotal: Setter<number | null>;
   referencedProducts: CatalogProduct[];
   setReferencedProducts: Dispatch<SetStateAction<CatalogProduct[]>>;
   setCatalog: Dispatch<SetStateAction<CatalogProduct[]>>;
@@ -52,6 +54,7 @@ type InitialLoadSetters = Pick<
   | "setAiAvailable"
   | "setSavedIds"
 > & {
+  catalogApi: ShopperCatalogApi;
   setModel: Setter<PublicModel | null>;
   setLoadError: Setter<boolean>;
   setTheme: Setter<ThemeMode>;
@@ -63,6 +66,8 @@ type LoadContext = InitialLoadSetters & { signal: AbortSignal; isMounted: () => 
 
 export function useShopperBootstrap(): ShopperBootstrap {
   const [model, setModel] = useState<PublicModel | null>(null);
+  const [fallbackBase, setFallbackBase] = useState<string | null>(null);
+  const [catalogApi] = useState(() => createShopperCatalog(setFallbackBase));
   const [loadError, setLoadError] = useState(false);
   const { setters: catalogSetters, ...catalogState } = useCatalogState();
   const [serviceConnected, setServiceConnected] = useState(false);
@@ -74,6 +79,7 @@ export function useShopperBootstrap(): ShopperBootstrap {
   useEffect(
     () =>
       beginInitialLoad({
+        catalogApi,
         setModel,
         setLoadError,
         setTheme,
@@ -83,7 +89,7 @@ export function useShopperBootstrap(): ShopperBootstrap {
         setServiceConnected,
         setAiAvailable,
       }),
-    [catalogSetters, locationSetters],
+    [catalogApi, catalogSetters, locationSetters],
   );
 
   useEffect(() => {
@@ -95,6 +101,8 @@ export function useShopperBootstrap(): ShopperBootstrap {
   const offline = useNetworkStatus(model, setServiceConnected);
   return {
     model,
+    catalogApi,
+    catalogOnly: model?.app.apiBaseUrl === fallbackBase,
     loadError,
     ...catalogState,
     serviceConnected,
@@ -107,13 +115,12 @@ export function useShopperBootstrap(): ShopperBootstrap {
     savedIds,
     setSavedIds,
     ...locationState,
-    setLocationId: locationSetters.setLocationId,
   };
 }
 
 function useCatalogState() {
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
-  const [catalogTotal, setCatalogTotal] = useState(0);
+  const [catalogTotal, setCatalogTotal] = useState<number | null>(0);
   const [referencedProducts, setReferencedProducts] = useState<CatalogProduct[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -150,7 +157,7 @@ function useLocationState() {
   const [locationsStatus, setLocationsStatus] = useState<LocationsStatus>("loading");
   const [locationId, setLocationId] = useState<string | null>(null);
   const setters = useMemo(() => ({ setLocations, setLocationsStatus, setLocationId }), []);
-  return { locations, locationsStatus, locationId, setters };
+  return { locations, locationsStatus, locationId, setLocationId, setters };
 }
 
 function beginInitialLoad(setters: InitialLoadSetters) {
@@ -173,7 +180,12 @@ async function initializeShopper(context: LoadContext) {
     updateDocumentMetadata(model);
     const locationId = await loadLocations(model, context);
     await loadInitialCatalog(model, locationId, context);
-    const saved = await getOffersByIds(model, readSavedIds(model.app.savedStorageKey), locationId, context.signal);
+    const saved = await context.catalogApi.byIds(
+      model,
+      readSavedIds(model.app.savedStorageKey),
+      locationId,
+      context.signal,
+    );
     if (!context.isMounted()) return;
     context.setReferencedProducts(saved.items);
     context.setUnavailableSavedIds(saved.unavailableIds);
@@ -185,7 +197,7 @@ async function initializeShopper(context: LoadContext) {
 // Stores are optional for browsing: a failure leaves "any store" and an explanation, not a broken page.
 async function loadLocations(model: PublicModel, context: LoadContext): Promise<string | null> {
   try {
-    const locations = await getLocations(model, context.signal);
+    const locations = await context.catalogApi.locations(model, context.signal);
     if (!context.isMounted()) return null;
     const first = locations[0]?.id ?? null;
     context.setLocations(locations);
@@ -202,7 +214,7 @@ async function loadInitialCatalog(model: PublicModel, locationId: string | null,
   try {
     const [health, page] = await Promise.all([
       getHealth(model, context.signal),
-      getOfferCatalog(model, { locationId }, context.signal),
+      context.catalogApi.page(model, { locationId }, context.signal),
     ]);
     if (!context.isMounted()) return;
     context.setServiceConnected(health.status === "ok");

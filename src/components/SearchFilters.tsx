@@ -10,11 +10,13 @@ const budgets = [2500, 5000, 10000] as const;
 export function SearchFilters({
   model,
   filters,
+  showStockFilter,
   locationSelected,
   onChange,
 }: {
   model: PublicModel;
   filters: ProductFilters;
+  showStockFilter: boolean;
   locationSelected: boolean;
   onChange: (filters: ProductFilters) => void;
 }) {
@@ -22,17 +24,19 @@ export function SearchFilters({
   return (
     <fieldset className="search-filters">
       <legend>{copy(model, "refineSearch")}</legend>
-      <label className="stock-filter">
-        <input
-          type="checkbox"
-          checked={Boolean(filters.availableOnly) && locationSelected}
-          disabled={!locationSelected}
-          aria-describedby={locationSelected ? undefined : hintId}
-          onChange={(event) => onChange({ ...filters, availableOnly: event.target.checked || undefined })}
-        />
-        {copy(model, "availableOnlyFilter")}
-      </label>
-      {locationSelected ? null : (
+      {showStockFilter ? (
+        <label className="stock-filter">
+          <input
+            type="checkbox"
+            checked={Boolean(filters.availableOnly) && locationSelected}
+            disabled={!locationSelected}
+            aria-describedby={locationSelected ? undefined : hintId}
+            onChange={(event) => onChange({ ...filters, availableOnly: event.target.checked || undefined })}
+          />
+          {copy(model, "availableOnlyFilter")}
+        </label>
+      ) : null}
+      {locationSelected || !showStockFilter ? null : (
         <span id={hintId} className="filter-hint">
           {copy(model, "availableOnlyNeedsStore")}
         </span>

@@ -24,6 +24,7 @@ type SearchState = "idle" | "searching" | "complete";
 
 interface ShopperContentProps {
   model: PublicModel;
+  catalogOnly: boolean;
   activeView: WorkspaceView;
   query: string;
   aiAvailable: boolean;
@@ -35,7 +36,7 @@ interface ShopperContentProps {
   searchError: string | null;
   searchResult: SearchResult | null;
   catalog: CatalogProduct[];
-  catalogTotal: number;
+  catalogTotal: number | null;
   catalogFreshness: CatalogFreshness | null;
   unavailableSavedIds: string[];
   onRemoveUnavailableSaved: () => void;
@@ -151,6 +152,7 @@ function DiscoveryPage(props: ShopperContentProps) {
 
 function SearchPanel({
   model,
+  catalogOnly,
   query,
   searchState,
   searchError,
@@ -168,13 +170,15 @@ function SearchPanel({
 }: ShopperContentProps) {
   return (
     <section className="search-panel" aria-label={copy(model, "searchLabel")}>
-      <LocationPicker
-        model={model}
-        locations={locations}
-        status={locationsStatus}
-        locationId={locationId}
-        onChange={onLocationChange}
-      />
+      {catalogOnly ? null : (
+        <LocationPicker
+          model={model}
+          locations={locations}
+          status={locationsStatus}
+          locationId={locationId}
+          onChange={onLocationChange}
+        />
+      )}
       <form
         className="search-form"
         onSubmit={(event) => {
@@ -224,6 +228,7 @@ function SearchPanel({
         <SearchFilters
           model={model}
           filters={filters}
+          showStockFilter={!catalogOnly}
           locationSelected={Boolean(locationId)}
           onChange={onFiltersChange}
         />
@@ -423,9 +428,11 @@ function CatalogSection(props: ShopperContentProps) {
           <h2>{copy(model, "catalogTitle")}</h2>
           <CatalogFreshnessNotice model={model} freshness={catalogFreshness} />
         </div>
-        <span className="result-count">
-          {props.catalogTotal} {copy(model, "catalogCount")}
-        </span>
+        {props.catalogTotal === null ? null : (
+          <span className="result-count">
+            {props.catalogTotal} {copy(model, "catalogCount")}
+          </span>
+        )}
       </div>
       {catalogError && (
         <div className="error-panel" role="alert">

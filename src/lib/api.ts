@@ -1,7 +1,14 @@
 import { z } from "zod";
 import { apiErrorCopyForCode } from "./api-errors";
 import { catalogFreshnessSchema, productSchema, publicModelSchema } from "./model";
-import type { CatalogProduct, ProductFilters, PublicModel, SearchResult, StoreLocation } from "./model";
+import type {
+  CatalogFreshness,
+  CatalogProduct,
+  ProductFilters,
+  PublicModel,
+  SearchResult,
+  StoreLocation,
+} from "./model";
 
 const offerPageSchema = z.object({
   items: z.array(productSchema),
@@ -9,7 +16,12 @@ const offerPageSchema = z.object({
   unavailableIds: z.array(z.string()),
   catalog: catalogFreshnessSchema,
 });
-export type OfferPage = z.infer<typeof offerPageSchema>;
+type ShopperCatalogPage = {
+  items: CatalogProduct[];
+  total: number | null;
+  unavailableIds: string[];
+  catalog: CatalogFreshness | null;
+};
 const locationsSchema = z.object({
   locations: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
 });
@@ -180,7 +192,7 @@ export interface OfferCatalogQuery {
   ids?: string[];
 }
 
-export function getOfferCatalog(model: PublicModel, query: OfferCatalogQuery = {}, signal?: AbortSignal) {
+function catalogPath(query: OfferCatalogQuery) {
   const fields: string[] = [];
   if (query.category) fields.push(`category=${encodeURIComponent(query.category)}`);
   if (query.locationId) fields.push(`location=${encodeURIComponent(query.locationId)}`);
@@ -188,7 +200,11 @@ export function getOfferCatalog(model: PublicModel, query: OfferCatalogQuery = {
   if (query.limit !== undefined) fields.push(`limit=${query.limit}`);
   if (query.ids?.length) fields.push(`ids=${encodeURIComponent(query.ids.join(","))}`);
   const parameters = fields.length ? `?${fields.join("&")}` : "";
-  return requestOffers(model, `/catalog${parameters}`, offerPageSchema, { signal });
+  return `/catalog${parameters}`;
+}
+
+export function getOfferCatalog(model: PublicModel, query: OfferCatalogQuery = {}, signal?: AbortSignal) {
+  return requestOffers(model, catalogPath(query), offerPageSchema, { signal });
 }
 
 export async function getOffersByIds(
@@ -196,25 +212,37 @@ export async function getOffersByIds(
   ids: string[],
   locationId: string | null,
   signal?: AbortSignal,
+  loadPage: (
+    model: PublicModel,
+    query: OfferCatalogQuery,
+    signal?: AbortSignal,
+  ) => Promise<ShopperCatalogPage> = getOfferCatalog,
 ): Promise<{ items: CatalogProduct[]; unavailableIds: string[] }> {
   const items: CatalogProduct[] = [];
   const unavailableIds: string[] = [];
   for (let offset = 0; offset < ids.length; offset += 50) {
-    const page = await getOfferCatalog(model, { ids: ids.slice(offset, offset + 50), limit: 50, locationId }, signal);
+    const page = await loadPage(model, { ids: ids.slice(offset, offset + 50), limit: 50, locationId }, signal);
     items.push(...page.items);
     unavailableIds.push(...page.unavailableIds);
   }
   return { items, unavailableIds };
 }
 
+type SearchOptions = { useAi?: boolean; filters?: ProductFilters; locationId?: string | null };
+
 export function searchOffers(
   model: PublicModel,
   query: string,
   signal?: AbortSignal,
-  options: { useAi?: boolean; filters?: ProductFilters; locationId?: string | null } = {},
+  options: SearchOptions = {},
 ): Promise<SearchResult> {
+  return requestData(model, "/search", searchResultSchema, searchRequest(query, options, signal, apiV2BaseUrl(model)));
+}
+
+function searchRequest(query: string, options: SearchOptions, signal?: AbortSignal, base?: string) {
   const { useAi = true, filters, locationId } = options;
-  return requestOffers(model, "/search", searchResultSchema, {
+  return {
+    base,
     signal,
     method: "POST",
     body: JSON.stringify({
@@ -223,8 +251,107 @@ export function searchOffers(
       ...(locationId ? { location: locationId } : {}),
       ...(filters ? { filters } : {}),
     }),
-  });
+  };
 }
+
+export function withoutOffer(product: CatalogProduct): CatalogProduct {
+  const item = { ...product };
+  delete item.offer;
+  delete item.availability;
+  return item;
+}
+
+async function getV1Catalog(
+  model: PublicModel,
+  query: OfferCatalogQuery,
+  signal?: AbortSignal,
+): Promise<ShopperCatalogPage> {
+  const items = await requestData(model, catalogPath({ ...query, locationId: null }), z.array(productSchema), {
+    signal,
+  });
+  return {
+    items: items.map(withoutOffer),
+    total: null,
+    unavailableIds: (query.ids ?? []).filter((id) => !items.some((item) => item.id === id)),
+    catalog: null,
+  };
+}
+
+async function searchV1(
+  model: PublicModel,
+  query: string,
+  signal: AbortSignal,
+  options: SearchOptions,
+): Promise<SearchResult> {
+  const filters = { ...options.filters };
+  delete filters.availableOnly;
+  const result = await requestData(
+    model,
+    "/search",
+    searchResultSchema.omit({ catalog: true }),
+    searchRequest(query, { useAi: options.useAi, filters: Object.keys(filters).length ? filters : undefined }, signal),
+  );
+  return { ...result, results: result.results.map((item) => ({ ...item, product: withoutOffer(item.product) })) };
+}
+
+function sessionUsesV1(key: string) {
+  try {
+    return sessionStorage.getItem(key) === "v1";
+  } catch {
+    return false;
+  }
+}
+
+export function createShopperCatalog(onFallback: (apiBaseUrl: string) => void) {
+  const unsupported = new Set<string>();
+  async function withFallback<T>(model: PublicModel, v2: () => Promise<T>, v1: () => Promise<T>): Promise<T> {
+    const base = model.app.apiBaseUrl;
+    const key = `shopsense:catalog-version:${base}`;
+    if (!unsupported.has(base) && !sessionUsesV1(key)) {
+      try {
+        return await v2();
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 501 && error.code === "OFFERS_NOT_SUPPORTED")) throw error;
+        try {
+          sessionStorage.setItem(key, "v1");
+        } catch {
+          // The mounted shopper can still remember the capability when storage is blocked.
+        }
+      }
+    }
+    unsupported.add(base);
+    onFallback(base);
+    return v1();
+  }
+
+  function page(model: PublicModel, query: OfferCatalogQuery, signal?: AbortSignal) {
+    return withFallback<ShopperCatalogPage>(
+      model,
+      () => getOfferCatalog(model, query, signal),
+      () => getV1Catalog(model, query, signal),
+    );
+  }
+
+  return {
+    page,
+    locations: (model: PublicModel, signal: AbortSignal) =>
+      withFallback(
+        model,
+        () => getLocations(model, signal),
+        async () => [],
+      ),
+    byIds: (model: PublicModel, ids: string[], locationId: string | null, signal?: AbortSignal) =>
+      getOffersByIds(model, ids, locationId, signal, page),
+    search: (model: PublicModel, query: string, signal: AbortSignal, options: SearchOptions) =>
+      withFallback(
+        model,
+        () => searchOffers(model, query, signal, options),
+        () => searchV1(model, query, signal, options),
+      ),
+  };
+}
+
+export type ShopperCatalogApi = ReturnType<typeof createShopperCatalog>;
 
 export function sendFeedback(model: PublicModel, feedback: { productId: string; helpful: boolean }) {
   return requestData(model, "/feedback", feedbackSchema, {

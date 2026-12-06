@@ -148,6 +148,45 @@ test("the staff page reports the real feed counts from the API", async ({ page }
   await expect(page.getByText(copy.staffLocalNotice)).toBeVisible();
 });
 
+test("the v1 fallback handles a 501 offer profile and keeps browsing, search and comparison usable", async ({
+  page,
+}) => {
+  const offerRequests: string[] = [];
+  await page.route("**/api/v2/**", (route) => {
+    offerRequests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 501, json: { error: { code: "OFFERS_NOT_SUPPORTED" } } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".shop-shell")).toHaveAttribute("data-mode", expectedDataMode);
+  const notice = page.getByRole("status").filter({ hasText: copy.catalogWithoutStock });
+  await expect(notice).toHaveCount(1);
+  const cards = page.getByTestId("product-card");
+  await expect(cards).toHaveCount(24);
+  await page.getByRole("button", { name: copy.loadMoreProducts }).click();
+  await expect(cards).toHaveCount(48);
+  await expect(page.getByRole("checkbox", { name: copy.availableOnlyFilter })).toHaveCount(0);
+  await expect(page.getByTestId("availability")).toHaveCount(0);
+
+  await page.getByRole("searchbox").fill("black headphones");
+  await page.getByRole("button", { name: copy.searchAction }).click();
+  await expect(page.getByRole("heading", { name: copy.resultsTitle })).toBeVisible();
+  for (const index of [0, 1])
+    await cards
+      .nth(index)
+      .getByRole("button", { name: /^Compare:/ })
+      .click();
+  await page.locator(".compare-launch").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".comparison-product")).toHaveCount(2);
+  await expect(dialog).not.toContainText(/in stock|availability/i);
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(1);
+  await expect(page.getByTestId("availability")).toHaveCount(0);
+  await page.reload();
+  await expect(cards).toHaveCount(24);
+  expect(offerRequests).toEqual(["/api/v2/locations"]);
+});
+
 test("contract fixtures: empty store, stale catalog and staff onboarding are honest", async ({ page }) => {
   const generatedAt = new Date().toISOString();
   const empty = { state: "empty", asOf: null, generatedAt, maxAgeMinutes: 1440 };

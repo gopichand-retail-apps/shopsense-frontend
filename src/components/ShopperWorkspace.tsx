@@ -13,11 +13,13 @@ import type { useShopperBootstrap } from "@/hooks/useShopperBootstrap";
 import type { useShopperComparison } from "@/hooks/useShopperComparison";
 import type { useShopperFeedback } from "@/hooks/useShopperFeedback";
 import type { useShopperSearch } from "@/hooks/useShopperSearch";
+import { withoutOffer } from "@/lib/api";
 import {
   copy,
   type CatalogFreshness,
   type CatalogProduct,
   type PublicModel,
+  type SearchResult,
   type StoreLocation,
   type ThemeMode,
 } from "@/lib/model";
@@ -25,8 +27,9 @@ import type { Dispatch, SetStateAction } from "react";
 
 interface ShopperWorkspaceProps {
   model: PublicModel;
+  catalogOnly: boolean;
   catalog: CatalogProduct[];
-  catalogTotal: number;
+  catalogTotal: number | null;
   catalogFreshness: CatalogFreshness | null;
   referencedProducts: CatalogProduct[];
   setReferencedProducts: Dispatch<SetStateAction<CatalogProduct[]>>;
@@ -63,16 +66,22 @@ interface ShopperWorkspaceProps {
   retryCatalog: () => Promise<void>;
 }
 
+function hideSearchFreshness(result: SearchResult | null) {
+  return result && { ...result, catalog: undefined };
+}
+
 export function ShopperWorkspace(props: ShopperWorkspaceProps) {
   const names = useMemo(() => locationNames(props.locations), [props.locations]);
+  const { catalogOnly } = props;
+  const searchResult = props.search.searchResult;
+  const searchItems = searchResult?.results ?? [];
   // Later entries win: refreshed saved/compared snapshots replace older catalog or search copies.
   const knownProducts = [
     ...new Map(
-      [
-        ...props.catalog,
-        ...(props.search.searchResult?.results.map((item) => item.product) ?? []),
-        ...props.referencedProducts,
-      ].map((product) => [product.id, product]),
+      [...props.catalog, ...searchItems.map((item) => item.product), ...props.referencedProducts].map((product) => [
+        product.id,
+        product,
+      ]),
     ).values(),
   ];
   const savedProducts = knownProducts.filter((product) => props.savedIds.includes(product.id));
@@ -114,6 +123,11 @@ export function ShopperWorkspace(props: ShopperWorkspaceProps) {
         onNavigationChange={props.setNavigationOpen}
         onThemeChange={props.setTheme}
       >
+        {catalogOnly ? (
+          <p className="catalog-freshness" role="status">
+            {copy(props.model, "catalogWithoutStock")}
+          </p>
+        ) : null}
         {props.offline ? (
           <div className="network-offline" role="status">
             <WifiOff size={16} aria-hidden="true" />
@@ -126,6 +140,7 @@ export function ShopperWorkspace(props: ShopperWorkspaceProps) {
         ) : null}
         <ShopperContent
           model={props.model}
+          catalogOnly={catalogOnly}
           activeView={props.activeView}
           query={props.search.query}
           aiAvailable={props.aiAvailable}
@@ -135,22 +150,26 @@ export function ShopperWorkspace(props: ShopperWorkspaceProps) {
           activeQuery={props.search.activeQuery}
           searchState={props.search.searchLoading ? "searching" : props.search.searchResult ? "complete" : "idle"}
           searchError={props.search.searchError}
-          searchResult={props.search.searchResult}
+          searchResult={catalogOnly ? hideSearchFreshness(searchResult) : searchResult}
           catalog={props.catalog}
           catalogTotal={props.catalogTotal}
-          catalogFreshness={props.catalogFreshness}
+          catalogFreshness={catalogOnly ? null : props.catalogFreshness}
           hasMoreProducts={props.hasMoreProducts}
           onLoadMore={props.onLoadMore}
           catalogLoading={props.catalogLoading}
           catalogError={props.catalogError}
           activeCategory={props.activeCategory}
-          recommendations={visibleRecommendations}
+          recommendations={
+            catalogOnly
+              ? visibleRecommendations.map((item) => ({ ...item, product: withoutOffer(item.product) }))
+              : visibleRecommendations
+          }
           savedIds={props.savedIds}
           unavailableSavedIds={props.unavailableSavedIds}
           onRemoveUnavailableSaved={props.onRemoveUnavailableSaved}
           locations={props.locations}
           locationsStatus={props.locationsStatus}
-          locationId={props.locationId}
+          locationId={catalogOnly ? null : props.locationId}
           onLocationChange={props.onLocationChange}
           onIncludeUnconfirmed={props.onIncludeUnconfirmed}
           compareIds={props.comparison.compareIds}
@@ -178,7 +197,7 @@ export function ShopperWorkspace(props: ShopperWorkspaceProps) {
         model={props.model}
         theme={props.theme}
         compareIds={props.comparison.compareIds}
-        comparedProducts={comparedProducts}
+        comparedProducts={catalogOnly ? comparedProducts.map(withoutOffer) : comparedProducts}
         comparisonOpen={props.comparison.comparisonOpen}
         onOpenComparison={props.onOpenComparison}
         onCloseComparison={() => props.comparison.setComparisonOpen(false)}

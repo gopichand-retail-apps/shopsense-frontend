@@ -8,6 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   window.localStorage.clear();
+  window.sessionStorage.clear();
   Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
   document.head.querySelector('meta[name="description"]')?.remove();
 });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { getOfferCatalog } from "@/lib/api";
 import { userFacingErrorCopy } from "@/lib/user-facing-error-copy";
 import type { ShopperBootstrap } from "./useShopperBootstrap";
 
@@ -20,7 +19,7 @@ export function useCatalogPagination(bootstrap: ShopperBootstrap, setCategory: D
     bootstrap.setCatalogLoading(true);
     bootstrap.setCatalogError(null);
     try {
-      const page = await getOfferCatalog(
+      const page = await bootstrap.catalogApi.page(
         bootstrap.model,
         {
           category: category === "all" ? undefined : category,
@@ -43,7 +42,10 @@ export function useCatalogPagination(bootstrap: ShopperBootstrap, setCategory: D
   }
   return {
     reset: () => setExhausted(false),
-    hasMore: !exhausted && bootstrap.catalog.length >= PAGE_SIZE && bootstrap.catalog.length < bootstrap.catalogTotal,
+    hasMore:
+      !exhausted &&
+      bootstrap.catalog.length >= PAGE_SIZE &&
+      (bootstrap.catalogTotal === null || bootstrap.catalog.length < bootstrap.catalogTotal),
     loadMore: (category: string) => requestPage(category, false, bootstrap.locationId),
     selectCategory: (category: string, locationId: string | null = bootstrap.locationId) => {
       setCategory(category);

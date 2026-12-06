@@ -21,6 +21,7 @@ export function ShopperApp() {
   const feedback = useShopperFeedback(bootstrap.model, setNotice);
   const search = useShopperSearch({
     model: bootstrap.model,
+    catalogApi: bootstrap.catalogApi,
     locationId: bootstrap.locationId,
     setActiveView,
     setActiveCategory,
@@ -53,6 +54,7 @@ export function ShopperApp() {
   return (
     <ShopperWorkspace
       model={model}
+      catalogOnly={bootstrap.catalogOnly}
       catalog={bootstrap.catalog}
       catalogTotal={bootstrap.catalogTotal}
       catalogFreshness={bootstrap.catalogFreshness}

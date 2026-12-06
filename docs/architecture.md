@@ -124,6 +124,8 @@ UI entry and interaction owners:
 
 The active model is [public/shopsense-ai-model.json](../public/shopsense-ai-model.json). Preserve existing loading, empty, validation, permission, success, and failure states; model text does not provide server identity. Next App Router layout/page files own page composition; dialogs and selected views stay in the existing client components. Follow the authored source for request cancellation, retry, focus cleanup, and local preference behavior; do not infer an offline queue where none exists.
 
+The shopper remembers `501 OFFERS_NOT_SUPPORTED` for the current API base and browser tab session. Browse, search, saved-item lookup, and comparison then read the existing v1 catalog. Category and page parameters still apply; the v1 listing has no total, so browsing continues until a short page. Search passes the common catalog filters. The workspace shows one live-stock notice and suppresses stock controls, availability, and offer freshness, including on results already in memory when the capability changes. Staff feed status continues to use v2.
+
 ## 5. Primary workflows and recovery
 
 ### Ten User Flows

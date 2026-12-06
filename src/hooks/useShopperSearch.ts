@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { WorkspaceView } from "@/components/ShopperContent";
-import { searchOffers } from "@/lib/api";
+import type { ShopperCatalogApi } from "@/lib/api";
 import { copy, type ProductFilters, type PublicModel, type SearchResult } from "@/lib/model";
 import { userFacingErrorCopy } from "@/lib/user-facing-error-copy";
 
 interface SearchActions {
   model: PublicModel | null;
+  catalogApi: ShopperCatalogApi;
   locationId: string | null;
   setActiveView: Dispatch<SetStateAction<WorkspaceView>>;
   setServiceConnected: Dispatch<SetStateAction<boolean>>;
@@ -128,7 +129,7 @@ async function executeSearch(
   setters.setSearchResult(null);
   actions.clearFeedback();
   try {
-    const result = await searchOffers(model, normalized, options.signal, {
+    const result = await actions.catalogApi.search(model, normalized, options.signal, {
       useAi: true,
       filters: activeFilters(options.filters),
       locationId: options.locationId,
