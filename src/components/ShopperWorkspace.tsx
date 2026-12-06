@@ -23,10 +23,11 @@ import {
   type StoreLocation,
   type ThemeMode,
 } from "@/lib/model";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 interface ShopperWorkspaceProps {
   model: PublicModel;
+  contentNotice: ReactNode;
   catalogOnly: boolean;
   catalog: CatalogProduct[];
   catalogTotal: number | null;
@@ -123,6 +124,7 @@ export function ShopperWorkspace(props: ShopperWorkspaceProps) {
         onNavigationChange={props.setNavigationOpen}
         onThemeChange={props.setTheme}
       >
+        {props.contentNotice}
         {catalogOnly ? (
           <p className="catalog-freshness" role="status">
             {copy(props.model, "catalogWithoutStock")}

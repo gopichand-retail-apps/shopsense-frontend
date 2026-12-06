@@ -94,6 +94,8 @@ uses an isolated in-memory API with provider doubles or catalog ranking; the bac
 
 [`public/shopsense-ai-model.json`](public/shopsense-ai-model.json) supplies user-facing copy, category labels, filters, theme preferences, and synthetic catalog records using the strict `version`/`appId`/`locale`/`messages`/`data` contract. `src/lib/api.ts` validates model and API response shapes before rendering. Saved product IDs and appearance preference are device-local and are not an account or cross-device sync feature.
 
+If the model request fails, shopper and staff screens use a validated copy of the same file bundled at build time. The Retry button fetches the current copy and replaces the bundled content after validation.
+
 API failures map stable error codes to model copy; backend-provided message text is not rendered directly.
 
 When the API returns `501 OFFERS_NOT_SUPPORTED`, shopper browse, search, saved-item lookup, and comparison use the v1 catalog for the rest of the tab session. This supports the Postgres profile. The shopper sees one notice about live stock, and the store selector, stock filter, and stock claims are hidden.

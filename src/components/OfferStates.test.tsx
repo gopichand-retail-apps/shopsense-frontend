@@ -208,15 +208,8 @@ it("describes a stale catalog with no confirmed time and names an unknown store 
   );
 });
 
-it("keeps the staff page out of search indexes and reports a missing content model", async () => {
+it("keeps the staff page out of search indexes", () => {
   expect(metadata.title).toBe(envelope.messages.staffTitle);
   expect(metadata.robots).toEqual({ index: false, follow: false });
   expect(StaffPage()).toMatchObject({ type: StaffStatus });
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(() => Promise.resolve(new Response("missing", { status: 404 }))),
-  );
-  render(<StaffStatus />);
-
-  expect(await screen.findByRole("alert")).toHaveTextContent("CONTENT_MODEL_UNAVAILABLE");
 });

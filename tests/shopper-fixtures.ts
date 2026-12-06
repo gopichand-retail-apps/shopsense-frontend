@@ -82,6 +82,13 @@ export function jsonResponse(value: unknown, status = 200): Response {
   });
 }
 
+export const contentFailures = [
+  { name: "500", modelResponse: () => new Response("failed", { status: 500 }) },
+  { name: "malformed JSON", modelResponse: () => new Response("{") },
+  { name: "invalid envelope", modelResponse: () => jsonResponse({ ...envelope, appId: "wrong-app" }) },
+  { name: "network error", modelResponse: () => Promise.reject(new TypeError("Failed to fetch")) },
+];
+
 export function responseForPath(path: string, init?: RequestInit): Response {
   if (path === "/shopsense-ai-model.json") return jsonResponse(envelope);
   if (path === "/api/v1/health") {

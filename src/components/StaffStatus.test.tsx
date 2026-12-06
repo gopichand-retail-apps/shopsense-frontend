@@ -3,7 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { copyWith, formatDateTime } from "@/lib/model";
 import { StaffStatus } from "./StaffStatus";
-import { freshness, jsonResponse, model, pathnameOf, responseForPath } from "../../tests/shopper-fixtures";
+import {
+  contentFailures,
+  envelope,
+  freshness,
+  jsonResponse,
+  model,
+  pathnameOf,
+  responseForPath,
+} from "../../tests/shopper-fixtures";
 
 const text = (key: string) => String(model.copy[key]);
 const status = (overrides: Record<string, unknown> = {}) =>
@@ -68,3 +76,32 @@ it("recovers from a status failure with a retry", async () => {
 
   expect(await screen.findByRole("heading", { name: text("staffReadyTitle") })).toBeVisible();
 });
+
+it.each(contentFailures)(
+  "recovers staff content from $name and promotes the fresh model on Retry",
+  async ({ modelResponse }) => {
+    const fallbackText = "Showing the included content. Try again to load the latest copy.";
+    const fresh = { ...envelope, messages: { ...envelope.messages, staffTitle: "Fresh staff copy" } };
+    const modelFetch = vi
+      .fn<() => Response | Promise<Response>>()
+      .mockImplementationOnce(modelResponse)
+      .mockImplementation(() => jsonResponse(fresh));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const path = pathnameOf(input);
+        return path === "/shopsense-ai-model.json" ? modelFetch() : responseForPath(path);
+      }),
+    );
+    const user = userEvent.setup();
+    render(<StaffStatus />);
+    expect(await screen.findByRole("heading", { name: text("staffTitle") })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: text("staffReadyTitle") })).toBeVisible();
+    expect(screen.getByText(fallbackText)).toHaveAttribute("role", "status");
+    await user.click(screen.getByRole("button", { name: "Retry loading content" }));
+    expect(await screen.findByRole("heading", { name: "Fresh staff copy" })).toBeVisible();
+    expect(screen.queryByText(fallbackText)).not.toBeInTheDocument();
+    expect(screen.queryByText("CONTENT_MODEL_UNAVAILABLE")).not.toBeInTheDocument();
+    expect(modelFetch).toHaveBeenCalledTimes(2);
+  },
+);

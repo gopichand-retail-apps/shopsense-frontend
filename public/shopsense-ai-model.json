@@ -152,6 +152,8 @@
     "locationLoading": "Loading stores…",
     "locationUnavailable": "Stores could not be loaded, so stock is not shown.",
     "catalogWithoutStock": "Live stock is unavailable with this catalog.",
+    "contentModelFallback": "Showing the included content. Try again to load the latest copy.",
+    "contentModelRetry": "Retry loading content",
     "availableOnlyFilter": "In stock at this store only",
     "availableOnlyNeedsStore": "Choose a store to filter by stock.",
     "availabilityInStock": "In stock at {store}",

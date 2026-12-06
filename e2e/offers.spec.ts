@@ -243,6 +243,31 @@ test("the v1 fallback handles a 501 offer profile and keeps browsing, search and
   expect(offerRequests).toEqual(["/api/v2/locations"]);
 });
 
+test("shopper and staff use bundled content and retry the current content model", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:|\[::1\]:)/, (route) => route.abort());
+  for (const path of ["/", "/staff"]) {
+    let attempts = 0;
+    const bundleHeading = path === "/" ? copy.catalogTitle : copy.staffTitle;
+    const headingKey = path === "/" ? "catalogTitle" : "staffTitle";
+    const freshHeading = `Refreshed ${bundleHeading}`;
+    await page.route("**/shopsense-ai-model.json", (route) => {
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 500 })
+        : route.fulfill({ json: { ...envelope, messages: { ...copy, [headingKey]: freshHeading } } });
+    });
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: bundleHeading })).toBeVisible();
+    const notice = page.getByRole("status").filter({ hasText: copy.contentModelFallback });
+    await expect(notice).toBeVisible();
+    await page.getByRole("button", { name: copy.contentModelRetry }).click();
+    await expect(page.getByRole("heading", { name: freshHeading })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    expect(attempts).toBe(2);
+    await page.unroute("**/shopsense-ai-model.json");
+  }
+});
+
 test("contract fixtures: empty store, stale catalog and staff onboarding are honest", async ({ page }) => {
   const generatedAt = new Date().toISOString();
   const empty = { state: "empty", asOf: null, generatedAt, maxAgeMinutes: 1440 };

@@ -3,7 +3,9 @@
 import { ArrowLeft, DatabaseZap, RefreshCw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
-import { getFeedStatus, loadModel, type FeedStatus } from "@/lib/api";
+import { ContentModelNotice } from "@/components/ContentModelNotice";
+import { useContentModel } from "@/hooks/useContentModel";
+import { getFeedStatus, type FeedStatus } from "@/lib/api";
 import { copy, copyWith, formatDateTime, type PublicModel, type ThemeMode } from "@/lib/model";
 
 type StaffState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; status: FeedStatus };
@@ -17,37 +19,30 @@ function readTheme(model: PublicModel): ThemeMode {
 
 // Read-only feed status for store staff. This local build has no sign-in, so it exposes counts and times only.
 export function StaffStatus() {
-  const [model, setModel] = useState<PublicModel | null>(null);
-  const [modelError, setModelError] = useState(false);
+  const { model, fromBundle, retrying, retry } = useContentModel();
   const [state, setState] = useState<StaffState>({ kind: "loading" });
 
-  const refresh = useCallback(async (current: PublicModel, signal?: AbortSignal) => {
-    setState({ kind: "loading" });
-    try {
-      const status = await getFeedStatus(current, signal);
-      if (!signal?.aborted) setState({ kind: "ready", status });
-    } catch {
-      if (!signal?.aborted) setState({ kind: "error" });
-    }
+  const refresh = useCallback((current: PublicModel, signal?: AbortSignal) => {
+    void getFeedStatus(current, signal)
+      .then((status) => {
+        if (!signal?.aborted) setState({ kind: "ready", status });
+      })
+      .catch(() => {
+        if (!signal?.aborted) setState({ kind: "error" });
+      });
   }, []);
 
   useEffect(() => {
+    if (!model) return;
     const controller = new AbortController();
-    loadModel(controller.signal)
-      .then((loaded) => {
-        setModel(loaded);
-        return refresh(loaded, controller.signal);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setModelError(true);
-      });
+    refresh(model, controller.signal);
     return () => controller.abort();
-  }, [refresh]);
+  }, [model, refresh]);
 
   if (!model) {
     return (
-      <main className="boot-state" role={modelError ? "alert" : "status"}>
-        {modelError ? <code>CONTENT_MODEL_UNAVAILABLE</code> : <span className="loading-orbit" aria-hidden="true" />}
+      <main className="boot-state" role="status">
+        <span className="loading-orbit" aria-hidden="true" />
       </main>
     );
   }
@@ -56,7 +51,15 @@ export function StaffStatus() {
       <div className="staff-panel">
         <span className="page-overline">{copy(model, "staffEyebrow")}</span>
         <h1>{copy(model, "staffTitle")}</h1>
-        <StaffBody model={model} state={state} onRetry={() => void refresh(model)} />
+        {fromBundle ? <ContentModelNotice model={model} retrying={retrying} retry={retry} /> : null}
+        <StaffBody
+          model={model}
+          state={state}
+          onRetry={() => {
+            setState({ kind: "loading" });
+            refresh(model);
+          }}
+        />
         <p className="staff-notice">{copy(model, "staffLocalNotice")}</p>
         <Link className="text-action staff-back" href="/">
           <ArrowLeft size={15} aria-hidden="true" />

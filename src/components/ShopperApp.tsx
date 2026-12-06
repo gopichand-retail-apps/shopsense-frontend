@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { WorkspaceView } from "@/components/ShopperContent";
 import { ShopperWorkspace } from "@/components/ShopperWorkspace";
+import { ContentModelNotice } from "@/components/ContentModelNotice";
 import { useShopperBootstrap } from "@/hooks/useShopperBootstrap";
 import { useShopperCatalogRetry } from "@/hooks/useShopperCatalogRetry";
 import { useShopperComparison } from "@/hooks/useShopperComparison";
@@ -10,9 +11,11 @@ import { useShopperFeedback } from "@/hooks/useShopperFeedback";
 import { useShopperSearch } from "@/hooks/useShopperSearch";
 import { useCatalogPagination } from "@/hooks/useCatalogPagination";
 import { useOfferActions } from "@/hooks/useOfferActions";
+import { useContentModel } from "@/hooks/useContentModel";
 
 export function ShopperApp() {
-  const bootstrap = useShopperBootstrap();
+  const content = useContentModel();
+  const bootstrap = useShopperBootstrap(content.model);
   const [activeView, setActiveView] = useState<WorkspaceView>("discover");
   const [activeCategory, setActiveCategory] = useState("all");
   const [browseCategory, setBrowseCategory] = useState("all");
@@ -41,12 +44,8 @@ export function ShopperApp() {
 
   if (!model) {
     return (
-      <main className="boot-state" role={bootstrap.loadError ? "alert" : "status"}>
-        {bootstrap.loadError ? (
-          <code>CONTENT_MODEL_UNAVAILABLE</code>
-        ) : (
-          <span className="loading-orbit" aria-hidden="true" />
-        )}
+      <main className="boot-state" role="status">
+        <span className="loading-orbit" aria-hidden="true" />
       </main>
     );
   }
@@ -54,6 +53,11 @@ export function ShopperApp() {
   return (
     <ShopperWorkspace
       model={model}
+      contentNotice={
+        content.fromBundle ? (
+          <ContentModelNotice model={model} retrying={content.retrying} retry={content.retry} />
+        ) : null
+      }
       catalogOnly={bootstrap.catalogOnly}
       catalog={bootstrap.catalog}
       catalogTotal={bootstrap.catalogTotal}

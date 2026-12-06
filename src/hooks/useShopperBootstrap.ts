@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import type { LocationsStatus } from "@/components/LocationPicker";
-import { createShopperCatalog, getHealth, loadModel, type ShopperCatalogApi } from "@/lib/api";
+import { createShopperCatalog, getHealth, type ShopperCatalogApi } from "@/lib/api";
 import type { CatalogFreshness, CatalogProduct, PublicModel, StoreLocation, ThemeMode } from "@/lib/model";
 import { userFacingErrorCopy } from "@/lib/user-facing-error-copy";
 
@@ -12,7 +20,6 @@ export interface ShopperBootstrap {
   model: PublicModel | null;
   catalogApi: ShopperCatalogApi;
   catalogOnly: boolean;
-  loadError: boolean;
   catalog: CatalogProduct[];
   catalogTotal: number | null;
   setCatalogTotal: Setter<number | null>;
@@ -55,67 +62,76 @@ type InitialLoadSetters = Pick<
   | "setSavedIds"
 > & {
   catalogApi: ShopperCatalogApi;
-  setModel: Setter<PublicModel | null>;
-  setLoadError: Setter<boolean>;
   setTheme: Setter<ThemeMode>;
+  setLoadedPreferenceKeys: Setter<string | null>;
   setLocations: Setter<StoreLocation[]>;
   setLocationsStatus: Setter<LocationsStatus>;
   setLocationId: Setter<string | null>;
 };
 type LoadContext = InitialLoadSetters & { signal: AbortSignal; isMounted: () => boolean };
 
-export function useShopperBootstrap(): ShopperBootstrap {
-  const [model, setModel] = useState<PublicModel | null>(null);
+export function useShopperBootstrap(model: PublicModel | null): ShopperBootstrap {
   const [fallbackBase, setFallbackBase] = useState<string | null>(null);
   const [catalogApi] = useState(() => createShopperCatalog(setFallbackBase));
-  const [loadError, setLoadError] = useState(false);
   const { setters: catalogSetters, ...catalogState } = useCatalogState();
   const [serviceConnected, setServiceConnected] = useState(false);
   const [aiAvailable, setAiAvailable] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>("light");
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const { setLoadedPreferenceKeys, ...preferences } = useShopperPreferences(model);
   const { setters: locationSetters, ...locationState } = useLocationState();
 
-  useEffect(
-    () =>
-      beginInitialLoad({
-        catalogApi,
-        setModel,
-        setLoadError,
-        setTheme,
-        setSavedIds,
-        ...catalogSetters,
-        ...locationSetters,
-        setServiceConnected,
-        setAiAvailable,
-      }),
-    [catalogApi, catalogSetters, locationSetters],
-  );
-
-  useEffect(() => {
-    if (!model) return;
-    window.localStorage.setItem(model.app.themeStorageKey, theme);
-    window.localStorage.setItem(model.app.savedStorageKey, JSON.stringify(savedIds));
-  }, [model, theme, savedIds]);
+  useInitialShopperData(model, {
+    catalogApi,
+    setTheme: preferences.setTheme,
+    setSavedIds: preferences.setSavedIds,
+    setLoadedPreferenceKeys,
+    ...catalogSetters,
+    ...locationSetters,
+    setServiceConnected,
+    setAiAvailable,
+  });
 
   const offline = useNetworkStatus(model, setServiceConnected);
   return {
     model,
     catalogApi,
     catalogOnly: model?.app.apiBaseUrl === fallbackBase,
-    loadError,
     ...catalogState,
     serviceConnected,
     aiAvailable,
     setAiAvailable,
     setServiceConnected,
     offline,
-    theme,
-    setTheme,
-    savedIds,
-    setSavedIds,
+    ...preferences,
     ...locationState,
   };
+}
+
+function preferenceKeys(model: PublicModel) {
+  return JSON.stringify([model.app.themeStorageKey, model.app.savedStorageKey]);
+}
+
+function useShopperPreferences(model: PublicModel | null) {
+  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [loadedKeys, setLoadedPreferenceKeys] = useState<string | null>(null);
+  useEffect(() => {
+    if (!model || preferenceKeys(model) !== loadedKeys) return;
+    window.localStorage.setItem(model.app.themeStorageKey, theme);
+    window.localStorage.setItem(model.app.savedStorageKey, JSON.stringify(savedIds));
+  }, [model, loadedKeys, theme, savedIds]);
+  return { theme, setTheme, savedIds, setSavedIds, setLoadedPreferenceKeys };
+}
+
+function useInitialShopperData(model: PublicModel | null, setters: InitialLoadSetters) {
+  const start = useEffectEvent(() => model && beginInitialLoad(model, setters));
+  const base = model?.app.apiBaseUrl;
+  const keys = model && preferenceKeys(model);
+
+  // A copy-only refresh keeps active catalog, search and preference state.
+  useEffect(() => start() ?? undefined, [base, keys]);
+  useEffect(() => {
+    if (model) updateDocumentMetadata(model);
+  }, [model]);
 }
 
 function useCatalogState() {
@@ -160,37 +176,31 @@ function useLocationState() {
   return { locations, locationsStatus, locationId, setLocationId, setters };
 }
 
-function beginInitialLoad(setters: InitialLoadSetters) {
+function beginInitialLoad(model: PublicModel, setters: InitialLoadSetters) {
   const controller = new AbortController();
   let mounted = true;
-  void initializeShopper({ ...setters, signal: controller.signal, isMounted: () => mounted });
+  void initializeShopper(model, { ...setters, signal: controller.signal, isMounted: () => mounted });
   return () => {
     mounted = false;
     controller.abort();
   };
 }
 
-async function initializeShopper(context: LoadContext) {
+async function initializeShopper(model: PublicModel, context: LoadContext) {
   try {
-    const model = await loadModel(context.signal);
-    if (!context.isMounted()) return;
-    context.setModel(model);
+    const savedIds = readSavedIds(model.app.savedStorageKey);
     context.setTheme(readTheme(model));
-    context.setSavedIds(readSavedIds(model.app.savedStorageKey));
-    updateDocumentMetadata(model);
+    context.setSavedIds(savedIds);
+    context.setLoadedPreferenceKeys(preferenceKeys(model));
     const locationId = await loadLocations(model, context);
     await loadInitialCatalog(model, locationId, context);
-    const saved = await context.catalogApi.byIds(
-      model,
-      readSavedIds(model.app.savedStorageKey),
-      locationId,
-      context.signal,
-    );
+    if (!context.isMounted()) return;
+    const saved = await context.catalogApi.byIds(model, savedIds, locationId, context.signal);
     if (!context.isMounted()) return;
     context.setReferencedProducts(saved.items);
     context.setUnavailableSavedIds(saved.unavailableIds);
-  } catch {
-    if (context.isMounted()) context.setLoadError(true);
+  } catch (error) {
+    if (context.isMounted()) context.setCatalogError(userFacingErrorCopy(model, error, "loadError"));
   }
 }
 
