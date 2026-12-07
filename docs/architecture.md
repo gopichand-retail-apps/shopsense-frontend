@@ -115,6 +115,10 @@ UI entry and interaction owners:
 - [src/components/ShopperFrame.tsx](../src/components/ShopperFrame.tsx)
 - [src/components/ShopperShell.tsx](../src/components/ShopperShell.tsx)
 - [src/components/ShopperWorkspace.tsx](../src/components/ShopperWorkspace.tsx)
+- [src/components/ShopperContent.tsx](../src/components/ShopperContent.tsx): discovery and saved pages, with the
+  search panel in [src/components/ShopperSearchPanel.tsx](../src/components/ShopperSearchPanel.tsx), the search results
+  and empty states in [src/components/ShopperResults.tsx](../src/components/ShopperResults.tsx), and the shared props
+  in [src/components/ShopperContentTypes.ts](../src/components/ShopperContentTypes.ts)
 - [src/components/LocationPicker.tsx](../src/components/LocationPicker.tsx) and
   [src/components/OfferNotices.tsx](../src/components/OfferNotices.tsx): store choice, stock lines, freshness,
   stale and saved-item notices
@@ -410,7 +414,7 @@ Install with `npm.cmd ci` and retain [package-lock.json](../package-lock.json). 
 
 Frontend address: http://127.0.0.1:5801. API health: http://127.0.0.1:5802/api/v1/health. Vercel uses [vercel.json](../vercel.json) and the documented keys in [.env.vercel.example](../.env.vercel.example). Native Next output/routing is retained. The environment example is not automatically loaded under that filename. Public endpoints and mode selectors are build inputs; rebuild/redeploy after changes. A hosted frontend still requires an independently verified API.
 
-CI configuration is listed in section 3. Run the configured checks before merging or releasing. Deployment requires separate verification of the selected hosting environment.
+CI configuration is listed in section 3. The workflow clones `shopsense-backend` at the same branch name as the run (`GITHUB_HEAD_REF` on pull requests, `GITHUB_REF_NAME` on pushes), falling back to `main` when the backend has no such branch, so both repositories must use one branch name. Run the configured checks before merging or releasing. Deployment requires separate verification of the selected hosting environment.
 
 ## 11. Architecture decisions and tradeoffs
 
