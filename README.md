@@ -60,6 +60,12 @@ in-memory SQLite. It does not overwrite the local app build or reuse the UI/API
 on `5801/5802`. Install Chromium once with
 `npx playwright install chromium` if needed.
 
+GitHub Actions checks out the sibling `shopsense-backend` repository at the same
+branch name as the one under test (`GITHUB_HEAD_REF` on pull requests,
+`GITHUB_REF_NAME` on pushes) and falls back to `main` when that branch does not
+exist there. Use the same branch name in both repositories so the end-to-end job
+tests a matching API.
+
 For a standalone production build, select and configure the API origin:
 
 ```sh
