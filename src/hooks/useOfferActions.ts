@@ -1,7 +1,6 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { getOffersByIds } from "@/lib/api";
 import { copy, type CatalogProduct, type ProductFilters } from "@/lib/model";
 import { userFacingErrorCopy } from "@/lib/user-facing-error-copy";
 import type { useShopperComparison } from "./useShopperComparison";
@@ -21,7 +20,7 @@ interface OfferActionsContext {
 async function refreshReferenced(context: OfferActionsContext, ids: string[], locationId: string | null) {
   const { model } = context.bootstrap;
   if (!model || !ids.length) return { unavailableIds: [] as string[] };
-  const result = await getOffersByIds(model, ids, locationId);
+  const result = await context.bootstrap.catalogApi.byIds(model, ids, locationId);
   const replaced = new Set([...result.unavailableIds, ...result.items.map((product) => product.id)]);
   context.bootstrap.setReferencedProducts((current: CatalogProduct[]) => [
     ...current.filter((product) => !replaced.has(product.id)),

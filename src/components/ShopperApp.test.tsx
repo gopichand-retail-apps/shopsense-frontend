@@ -5,6 +5,7 @@ import { copyWith } from "@/lib/model";
 import { ShopperApp } from "./ShopperApp";
 import {
   envelope,
+  contentFailures,
   jsonResponse,
   model,
   offerPage,
@@ -31,9 +32,9 @@ describe("ShopperApp boot and discovery", () => {
     render(<ShopperApp />);
 
     expect(await screen.findByRole("heading", { name: model.copy.catalogTitle, level: 2 })).toBeVisible();
-    expect(screen.getByText(model.copy.serviceConnected)).toBeVisible();
+    expect(await screen.findByText(model.copy.serviceConnected)).toBeVisible();
     expect(screen.getByRole("searchbox", { name: model.copy.searchLabel })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Saved list 1/ })).toBeVisible();
+    expect(await screen.findByRole("button", { name: /Saved list 1/ })).toBeVisible();
     expect(document.title).toBe(`${model.app.name} | ${model.app.descriptor}`);
     expect(document.documentElement.lang).toBe("en");
     expect(document.querySelector('meta[name="description"]')).toHaveAttribute(
@@ -44,24 +45,35 @@ describe("ShopperApp boot and discovery", () => {
     expect(fetchMock).toHaveBeenCalledWith("/shopsense-ai-model.json", expect.objectContaining({ cache: "no-store" }));
   });
 
-  it("shows a clear bootstrap failure for an unavailable or invalid model", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 })));
-    const { unmount } = render(<ShopperApp />);
-    expect(await screen.findByText("CONTENT_MODEL_UNAVAILABLE")).toBeVisible();
-
-    const invalidModel = { ...envelope, appId: "wrong-app" };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((input: RequestInfo | URL) =>
-        pathnameOf(input) === "/shopsense-ai-model.json"
-          ? jsonResponse(invalidModel)
-          : responseForPath(pathnameOf(input)),
-      ),
-    );
-    unmount();
-    render(<ShopperApp />);
-    expect(await screen.findByText("CONTENT_MODEL_UNAVAILABLE")).toBeVisible();
-  });
+  it.each(contentFailures)(
+    "recovers shopper content from $name and promotes the fresh model on Retry",
+    async ({ modelResponse }) => {
+      const fallbackText = "Showing the included content. Try again to load the latest copy.";
+      const fresh = { ...envelope, messages: { ...envelope.messages, catalogTitle: "Fresh catalog copy" } };
+      const modelFetch = vi
+        .fn<() => Response | Promise<Response>>()
+        .mockImplementationOnce(modelResponse)
+        .mockImplementation(() => jsonResponse(fresh));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL) =>
+          pathnameOf(input) === "/shopsense-ai-model.json" ? modelFetch() : responseForPath(pathnameOf(input)),
+        ),
+      );
+      const user = userEvent.setup();
+      render(<ShopperApp />);
+      expect(await screen.findByRole("heading", { name: model.copy.catalogTitle })).toBeVisible();
+      expect(await screen.findByRole("heading", { name: products[0].name })).toBeVisible();
+      expect(screen.getByText(fallbackText)).toHaveAttribute("role", "status");
+      await user.type(screen.getByRole("searchbox"), "backpack");
+      await user.click(screen.getByRole("button", { name: "Retry loading content" }));
+      expect(await screen.findByRole("heading", { name: "Fresh catalog copy" })).toBeVisible();
+      expect(screen.getByRole("searchbox")).toHaveValue("backpack");
+      expect(screen.queryByText(fallbackText)).not.toBeInTheDocument();
+      expect(screen.queryByText("CONTENT_MODEL_UNAVAILABLE")).not.toBeInTheDocument();
+      expect(modelFetch).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("validates query lengths before making a search request", async () => {
     const user = userEvent.setup();
@@ -89,7 +101,7 @@ describe("ShopperApp boot and discovery", () => {
     render(<ShopperApp />);
     await screen.findByRole("heading", { name: model.copy.catalogTitle, level: 2 });
 
-    await user.click(screen.getByRole("button", { name: /^Audio$/ }));
+    await user.click(await screen.findByRole("button", { name: /^Audio$/ }));
     expect(screen.getAllByTestId("product-card")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: model.copy.allCategories }));
     expect(screen.getAllByTestId("product-card")).toHaveLength(products.length);
@@ -258,7 +270,7 @@ describe("ShopperApp boot and discovery", () => {
     await screen.findByRole("heading", { name: model.copy.catalogTitle, level: 2 });
     expect(screen.getByRole("button", { name: /^Saved list$/ })).toBeVisible();
     expect(document.querySelectorAll('meta[name="description"]')).toHaveLength(1);
-    expect(description.content).toBe(envelope.data.app.description);
+    await waitFor(() => expect(description.content).toBe(envelope.data.app.description));
   });
 
   it("shows the searching status while the API request is pending", async () => {

@@ -3,21 +3,26 @@
 import { useState } from "react";
 import Image from "next/image";
 import { ImageOff } from "lucide-react";
+import { bundledModel } from "@/lib/bundled-model";
 import { copy, type CatalogProduct, type PublicModel } from "@/lib/model";
 
 export function ProductImage({ model, product }: { model: PublicModel; product: CatalogProduct }) {
   const [failed, setFailed] = useState(false);
+  // Existing databases may still have the original URLs for these seed products.
+  const artwork = product.imageUrl.startsWith("https://images.unsplash.com/")
+    ? (bundledModel.seed.products.find(({ id }) => id === product.id) ?? product)
+    : product;
   if (failed)
     return (
-      <div className="product-image-unavailable" role="img" aria-label={product.imageAlt}>
+      <div className="product-image-unavailable" role="img" aria-label={artwork.imageAlt}>
         <ImageOff size={28} aria-hidden="true" />
         <span>{copy(model, "imageUnavailable")}</span>
       </div>
     );
   return (
     <Image
-      src={product.imageUrl}
-      alt={product.imageAlt}
+      src={artwork.imageUrl}
+      alt={artwork.imageAlt}
       fill
       sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
       unoptimized

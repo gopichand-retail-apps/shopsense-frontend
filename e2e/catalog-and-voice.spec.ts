@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./loopback";
 import type { SpeechRecognitionClient } from "../src/lib/speech-recognition";
 
 test("browses 308 records in pages and fetches the selected category from the database", async ({ page }) => {

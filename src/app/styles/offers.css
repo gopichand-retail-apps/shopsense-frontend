@@ -137,7 +137,7 @@
 .match-link {
   min-height: 24px;
   padding: 3px 6px;
-  color: var(--forest-deep);
+  color: var(--chip-ink);
   background: var(--forest-soft);
   border: 0;
   border-radius: 2px;
@@ -173,7 +173,7 @@
 
 .stored-attributes li.is-matched {
   background: var(--forest-soft);
-  color: var(--forest-deep);
+  color: var(--chip-ink);
 }
 
 .primary-action {
@@ -306,11 +306,6 @@
 
 [data-theme="dark"] .primary-action {
   color: var(--forest-deep);
-}
-
-[data-theme="dark"] .match-link,
-[data-theme="dark"] .stored-attributes li.is-matched {
-  color: var(--ink);
 }
 
 @media (max-width: 580px) {

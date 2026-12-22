@@ -14,6 +14,7 @@ async function openShopper() {
   installDefaultFetch();
   render(<ShopperApp />);
   await screen.findByRole("heading", { name: model.copy.catalogTitle, level: 2 });
+  await screen.findByRole("heading", { name: products[0].name, level: 2 });
 }
 
 describe("ShopperApp product interactions", () => {

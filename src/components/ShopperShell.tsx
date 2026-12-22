@@ -74,6 +74,7 @@ export function ShopperShell({
               key={item.id}
               className={activeView === item.id ? "shop-nav-link is-active" : "shop-nav-link"}
               aria-current={activeView === item.id ? "page" : undefined}
+              aria-label={item.id === "saved" && savedCount > 0 ? `${item.label} ${savedCount}` : undefined}
               onClick={() => {
                 onViewChange(item.id);
                 onNavigationChange(false);

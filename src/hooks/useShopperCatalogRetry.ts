@@ -1,12 +1,13 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { getHealth, getOfferCatalog } from "@/lib/api";
+import { getHealth, type ShopperCatalogApi } from "@/lib/api";
 import type { CatalogFreshness, CatalogProduct, PublicModel } from "@/lib/model";
 import { userFacingErrorCopy } from "@/lib/user-facing-error-copy";
 
 interface CatalogRetryActions {
   model: PublicModel | null;
+  catalogApi: ShopperCatalogApi;
   category?: string;
   locationId: string | null;
   setCatalog: Dispatch<SetStateAction<CatalogProduct[]>>;
@@ -14,7 +15,7 @@ interface CatalogRetryActions {
   setCatalogLoading: Dispatch<SetStateAction<boolean>>;
   setServiceConnected: Dispatch<SetStateAction<boolean>>;
   setAiAvailable: Dispatch<SetStateAction<boolean>>;
-  setCatalogTotal: Dispatch<SetStateAction<number>>;
+  setCatalogTotal: Dispatch<SetStateAction<number | null>>;
   setCatalogFreshness: Dispatch<SetStateAction<CatalogFreshness | null>>;
 }
 
@@ -27,7 +28,7 @@ export function useShopperCatalogRetry(actions: CatalogRetryActions) {
       const category = actions.category === "all" ? undefined : actions.category;
       const [health, page] = await Promise.all([
         getHealth(actions.model),
-        getOfferCatalog(actions.model, { category, locationId: actions.locationId }),
+        actions.catalogApi.page(actions.model, { category, locationId: actions.locationId }),
       ]);
       actions.setServiceConnected(health.status === "ok");
       actions.setAiAvailable(health.ai?.available === true);

@@ -60,6 +60,12 @@ in-memory SQLite. It does not overwrite the local app build or reuse the UI/API
 on `5801/5802`. Install Chromium once with
 `npx playwright install chromium` if needed.
 
+GitHub Actions checks out the sibling `shopsense-backend` repository at the same
+branch name as the one under test (`GITHUB_HEAD_REF` on pull requests,
+`GITHUB_REF_NAME` on pushes) and falls back to `main` when that branch does not
+exist there. Use the same branch name in both repositories so the end-to-end job
+tests a matching API.
+
 For a standalone production build, select and configure the API origin:
 
 ```sh
@@ -94,7 +100,13 @@ uses an isolated in-memory API with provider doubles or catalog ranking; the bac
 
 [`public/shopsense-ai-model.json`](public/shopsense-ai-model.json) supplies user-facing copy, category labels, filters, theme preferences, and synthetic catalog records using the strict `version`/`appId`/`locale`/`messages`/`data` contract. `src/lib/api.ts` validates model and API response shapes before rendering. Saved product IDs and appearance preference are device-local and are not an account or cross-device sync feature.
 
+If the model request fails, shopper and staff screens use a validated copy of the same file bundled at build time. The Retry button fetches the current copy and replaces the bundled content after validation.
+
 API failures map stable error codes to model copy; backend-provided message text is not rendered directly.
+
+When the API returns `501 OFFERS_NOT_SUPPORTED`, shopper browse, search, saved-item lookup, and comparison use the v1 catalog for the rest of the tab session. This supports the Postgres profile. The shopper sees one notice about live stock, and the store selector, stock filter, and stock claims are hidden.
+
+Match, linked evidence, and comparison chips meet the 4.5:1 text contrast target in light and dark themes. See the [contrast measurements](docs/architecture.md#chip-contrast).
 
 Store stock (SS-01 to SS-03): browse, saved/compare lookups and search use the backend's read-only `/api/v2`
 offer routes; health, feedback and store layout stay on `/api/v1`. A store picker, kept in memory only, anchors
@@ -123,7 +135,7 @@ Known release gaps: Shopper/catalog-editor identity and authorization are not es
 The API owns 308 synthetic products. Browsing fetches 24 rows at a time, with category-aware paging and
 bounded ID resolution for saved/compared products outside the first page. The strict public content model
 still owns copy and original seed fixtures; the 300 added catalog rows remain in the API artifact.
-Three reviewed, downloaded Pexels photographs cover matching black shirts, women's black dresses, and black headphones. Their local files, checksums, attribution, and reference-photo labels are included. Other sample images remain SVG illustrations; original remote image records remain.
+Three reviewed Pexels photographs cover matching black shirts, women's black dresses, and black headphones. Their local files, checksums, attribution, and reference-photo labels are included. Other sample products use bundled illustrations. The eight original seed products also use bundled illustrations when an older database still returns their original artwork URLs.
 
 Try `black dress`, `black dress for men`, `black shirt`, or `headphones under $100`. The API applies
 structured filters before automatically requested AI selection. SpeechRecognition/webkitSpeechRecognition starts only

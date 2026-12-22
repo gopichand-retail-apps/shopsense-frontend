@@ -69,6 +69,9 @@ export const productSchema = z
 
 const messagesSchema = z
   .object({
+    catalogWithoutStock: z.string().min(1),
+    contentModelFallback: z.string().min(1),
+    contentModelRetry: z.string().min(1),
     errors: z
       .object({
         invalidRequest: z.string(),
@@ -187,7 +190,7 @@ export type SearchResult = {
   catalog?: CatalogFreshness;
   assistance?: {
     status: "catalog" | "assisted" | "unavailable";
-    provider: "local" | "gemini" | "ollama";
+    provider: "local" | "gemini" | "ollama" | "omniroute";
     reason?: string;
   };
 };

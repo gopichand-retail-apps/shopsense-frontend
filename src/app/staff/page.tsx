@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import model from "../../../public/shopsense-ai-model.json";
 import { StaffStatus } from "@/components/StaffStatus";
+import { bundledModel } from "@/lib/bundled-model";
+import { copy } from "@/lib/model";
 
 export const metadata: Metadata = {
-  title: model.messages.staffTitle,
+  title: copy(bundledModel, "staffTitle"),
   robots: { index: false, follow: false },
 };
 

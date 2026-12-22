@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./loopback";
 import envelope from "../public/shopsense-ai-model.json";
 
 // SS-01..SS-03 against the isolated local API (synthetic feed), in whichever data mode the build selected.
@@ -146,6 +147,124 @@ test("the staff page reports the real feed counts from the API", async ({ page }
   await expect(fact(copy.staffOfferCount).getByRole("definition")).toHaveText(String(status.data.offerCount));
   await expect(fact(copy.staffLocationCount).getByRole("definition")).toHaveText(String(status.data.locationCount));
   await expect(page.getByText(copy.staffLocalNotice)).toBeVisible();
+});
+
+test("match, link and comparison chips meet text contrast in both themes", async ({ page }, testInfo) => {
+  await openDiscovery(page);
+  await page.getByRole("searchbox").fill("black headphones");
+  await page.getByRole("button", { name: copy.searchAction }).click();
+  const cards = page.getByTestId("product-card");
+  const link = cards.first().locator(".match-link").first();
+  await link.click();
+
+  const evidence: Record<string, number> = {};
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await page.getByRole("button", { name: copy.themeToggle }).click();
+    await expect(page.locator(".shop-shell")).toHaveAttribute("data-theme", theme);
+    for (const selector of [".match-details ul li:not(:has(button))", ".match-link", ".stored-attributes li"]) {
+      evidence[`${theme} ${selector}`] = await minimumTextContrast(page.locator(selector).filter({ visible: true }));
+    }
+  }
+
+  for (const index of [0, 1])
+    await cards
+      .nth(index)
+      .getByRole("button", { name: /^Compare:/ })
+      .click();
+  await page.locator(".compare-launch").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  evidence["dark comparison chips"] = await minimumTextContrast(dialog.locator("li"));
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: copy.themeToggle }).click();
+  await page.locator(".compare-launch").click();
+  await expect(dialog).toBeVisible();
+  evidence["light comparison chips"] = await minimumTextContrast(dialog.locator("li"));
+  await testInfo.attach("chip text contrast", { body: JSON.stringify(evidence), contentType: "application/json" });
+  expect(Object.entries(evidence).filter(([, ratio]) => ratio < 4.5)).toEqual([]);
+});
+
+async function minimumTextContrast(chips: Locator) {
+  await expect(chips.first()).toBeVisible();
+  return chips.evaluateAll((nodes) => {
+    function luminance(color: string) {
+      const channels = (color.match(/\d+/g) ?? []).map((channel) => Number(channel) / 255);
+      const [red, green, blue] = channels.map((value) =>
+        value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    }
+    return Math.min(
+      ...nodes.map((node) => {
+        const colors = getComputedStyle(node);
+        const values = [luminance(colors.color), luminance(colors.backgroundColor)];
+        return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+      }),
+    );
+  });
+}
+
+test("the v1 fallback handles a 501 offer profile and keeps browsing, search and comparison usable", async ({
+  page,
+}) => {
+  const offerRequests: string[] = [];
+  await page.route("**/api/v2/**", (route) => {
+    offerRequests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 501, json: { error: { code: "OFFERS_NOT_SUPPORTED" } } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".shop-shell")).toHaveAttribute("data-mode", expectedDataMode);
+  const notice = page.getByRole("status").filter({ hasText: copy.catalogWithoutStock });
+  await expect(notice).toHaveCount(1);
+  const cards = page.getByTestId("product-card");
+  await expect(cards).toHaveCount(24);
+  await page.getByRole("button", { name: copy.loadMoreProducts }).click();
+  await expect(cards).toHaveCount(48);
+  await expect(page.getByRole("checkbox", { name: copy.availableOnlyFilter })).toHaveCount(0);
+  await expect(page.getByTestId("availability")).toHaveCount(0);
+
+  await page.getByRole("searchbox").fill("black headphones");
+  await page.getByRole("button", { name: copy.searchAction }).click();
+  await expect(page.getByRole("heading", { name: copy.resultsTitle })).toBeVisible();
+  for (const index of [0, 1])
+    await cards
+      .nth(index)
+      .getByRole("button", { name: /^Compare:/ })
+      .click();
+  await page.locator(".compare-launch").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".comparison-product")).toHaveCount(2);
+  await expect(dialog).not.toContainText(/in stock|availability/i);
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(1);
+  await expect(page.getByTestId("availability")).toHaveCount(0);
+  await page.reload();
+  await expect(cards).toHaveCount(24);
+  expect(offerRequests).toEqual(["/api/v2/locations"]);
+});
+
+test("shopper and staff use bundled content and retry the current content model", async ({ page }) => {
+  for (const path of ["/", "/staff"]) {
+    let attempts = 0;
+    const bundleHeading = path === "/" ? copy.catalogTitle : copy.staffTitle;
+    const headingKey = path === "/" ? "catalogTitle" : "staffTitle";
+    const freshHeading = `Refreshed ${bundleHeading}`;
+    await page.route("**/shopsense-ai-model.json", (route) => {
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 500 })
+        : route.fulfill({ json: { ...envelope, messages: { ...copy, [headingKey]: freshHeading } } });
+    });
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: bundleHeading })).toBeVisible();
+    const notice = page.getByRole("status").filter({ hasText: copy.contentModelFallback });
+    await expect(notice).toBeVisible();
+    await page.getByRole("button", { name: copy.contentModelRetry }).click();
+    await expect(page.getByRole("heading", { name: freshHeading })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    expect(attempts).toBe(2);
+    await page.unroute("**/shopsense-ai-model.json");
+  }
 });
 
 test("contract fixtures: empty store, stale catalog and staff onboarding are honest", async ({ page }) => {

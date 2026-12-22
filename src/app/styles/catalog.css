@@ -174,7 +174,7 @@
 
 .match-details li {
   padding: 3px 5px;
-  color: var(--forest-deep);
+  color: var(--chip-ink);
   background: var(--forest-soft);
   border-radius: 2px;
   font-size: 11px;

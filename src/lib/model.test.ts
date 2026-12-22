@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { envelope, model } from "../../tests/shopper-fixtures";
 import { contentModelSchema, copy, formatPrice, nestedCopy, publicModelSchema } from "./model";
+import { bundledModel } from "./bundled-model";
 
 describe("ShopSense content model", () => {
   it("normalizes the strict versioned envelope", () => {
@@ -10,6 +11,7 @@ describe("ShopSense content model", () => {
     expect(parsed.app.locale).toBe("en-US");
     expect(parsed.copy.catalogTitle).toBe("Browse the catalog");
     expect(parsed.seed.products).toHaveLength(8);
+    expect(bundledModel).toEqual(parsed);
   });
 
   it("rejects the wrong app, missing data, and unknown envelope fields", () => {

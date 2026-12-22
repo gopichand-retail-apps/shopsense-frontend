@@ -115,6 +115,10 @@ UI entry and interaction owners:
 - [src/components/ShopperFrame.tsx](../src/components/ShopperFrame.tsx)
 - [src/components/ShopperShell.tsx](../src/components/ShopperShell.tsx)
 - [src/components/ShopperWorkspace.tsx](../src/components/ShopperWorkspace.tsx)
+- [src/components/ShopperContent.tsx](../src/components/ShopperContent.tsx): discovery and saved pages, with the
+  search panel in [src/components/ShopperSearchPanel.tsx](../src/components/ShopperSearchPanel.tsx), the search results
+  and empty states in [src/components/ShopperResults.tsx](../src/components/ShopperResults.tsx), and the shared props
+  in [src/components/ShopperContentTypes.ts](../src/components/ShopperContentTypes.ts)
 - [src/components/LocationPicker.tsx](../src/components/LocationPicker.tsx) and
   [src/components/OfferNotices.tsx](../src/components/OfferNotices.tsx): store choice, stock lines, freshness,
   stale and saved-item notices
@@ -123,6 +127,20 @@ UI entry and interaction owners:
   "Connect catalog" onboarding (noindex, no sign-in in this build)
 
 The active model is [public/shopsense-ai-model.json](../public/shopsense-ai-model.json). Preserve existing loading, empty, validation, permission, success, and failure states; model text does not provide server identity. Next App Router layout/page files own page composition; dialogs and selected views stay in the existing client components. Follow the authored source for request cancellation, retry, focus cleanup, and local preference behavior; do not infer an offline queue where none exists.
+
+The layout and both screens share the bundled copy, which uses the same schema as the network-loaded content. A failed or invalid fetch shows the bundled copy with a polite status and a content Retry action. A successful retry swaps in the validated current copy. Catalog, search, and staff feed data still come from the API.
+
+The shopper remembers `501 OFFERS_NOT_SUPPORTED` for the current API base and browser tab session. Browse, search, saved-item lookup, and comparison then read the existing v1 catalog. Category and page parameters still apply; the v1 listing has no total, so browsing continues until a short page. Search passes the common catalog filters. The workspace shows one live-stock notice and suppresses stock controls, availability, and offer freshness, including on results already in memory when the capability changes. Staff feed status continues to use v2.
+
+### Chip contrast
+
+| Text and background | Light before → after | Dark before → after |
+| --- | --- | --- |
+| Plain match chips and unhighlighted stored attributes | 10.50:1 → 10.50:1 | 1.07:1 → 9.89:1 |
+| Linked match chips and highlighted stored attributes | 10.50:1 → 10.50:1 | 9.89:1 → 9.89:1 |
+| Comparison attribute chips | 10.50:1 → 10.50:1 | 1.07:1 → 9.89:1 |
+
+The shared foreground token resolves to `#173a32` on `#e5eee7` in light mode and `#e9eee9` on `#293d32` in dark mode. Chromium checks the computed text and background colors against 4.5:1 in both themes.
 
 ## 5. Primary workflows and recovery
 
@@ -263,7 +281,7 @@ behavior.
 
 | Use case                          | Actor and preconditions                                                             | State/data changes                                                                                                     | Failure and recovery                                                                                       |
 | --------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Open discovery                    | Shopper; Next.js UI and strict model are reachable.                                 | Reads theme/saved IDs from this browser; requests health and catalog.                                                  | Invalid model shows `CONTENT_MODEL_UNAVAILABLE`; API errors show safe retryable catalog state.             |
+| Open discovery                    | Shopper; Next.js UI is reachable.                                                  | Reads theme/saved IDs from this browser and requests health and catalog.                                                | Model fetch failure uses bundled copy with Retry. API errors show the separate retryable catalog state.    |
 | Submit product need               | Shopper; trimmed query is 3–240 characters and body is within the model byte limit. | API ranks current catalog and stores a keyed fingerprint plus minimal query metadata; raw text is not stored.          | Validation/rate/API errors use safe model copy; query remains available for another submit.                |
 | Infer catalog intent              | API internal step; validated query and category aliases exist.                      | No separate write; stop words are removed and category ID is inferred or remains `null`.                               | Unknown intent searches all catalog products rather than fabricating a category.                           |
 | Retrieve catalog items            | API internal step; optional category must be in the model.                          | Reads products and their stored attributes from SQLite.                                                                | Invalid categories return `INVALID_CATEGORY`; UI can clear the filter or retry.                            |
@@ -370,7 +388,7 @@ health. It is not a distributed quota or identity control.
 | Live mode                  | `NEXT_PUBLIC_IS_MOCK=false` selects `SHOPSENSE_REAL_API_URL`. E2E uses the isolated local API as the selected endpoint; this does not prove a production/third-party integration.           |
 | Telemetry                  | API emits JSON request/startup events with request/trace IDs, route template, method, status, duration, outcome, and safe error code. It omits request bodies and raw queries.              |
 
-Keep private credentials out of public models, browser bundles, logs, URLs, and source archives. The existing remote Unsplash image dependency remains; Gemini is server-only and requested automatically by the shopper form when configured; explicit fallback attribution remains. Keep logs limited to the source-defined request/trace and safe aggregate fields. Backups, retention, deletion, and real-user ownership need explicit product/operations decisions before external exposure.
+Keep private credentials out of public models, browser bundles, logs, URLs, and source archives. The synthetic catalog uses bundled artwork. The shopper maps old Unsplash URLs for the eight known seed items to the bundled illustrations by product ID, including when the API is backed by an existing database. Gemini is server-only and the shopper form requests it when configured. Keep logs limited to safe request and trace fields. Backups, retention, deletion, and ownership need explicit decisions before external exposure.
 
 ## 9. Design, accessibility, and platform adapters
 
@@ -396,7 +414,7 @@ Install with `npm.cmd ci` and retain [package-lock.json](../package-lock.json). 
 
 Frontend address: http://127.0.0.1:5801. API health: http://127.0.0.1:5802/api/v1/health. Vercel uses [vercel.json](../vercel.json) and the documented keys in [.env.vercel.example](../.env.vercel.example). Native Next output/routing is retained. The environment example is not automatically loaded under that filename. Public endpoints and mode selectors are build inputs; rebuild/redeploy after changes. A hosted frontend still requires an independently verified API.
 
-CI configuration is listed in section 3. Run the configured checks before merging or releasing. Deployment requires separate verification of the selected hosting environment.
+CI configuration is listed in section 3. The workflow clones `shopsense-backend` at the same branch name as the run (`GITHUB_HEAD_REF` on pull requests, `GITHUB_REF_NAME` on pushes), falling back to `main` when the backend has no such branch, so both repositories must use one branch name. Run the configured checks before merging or releasing. Deployment requires separate verification of the selected hosting environment.
 
 ## 11. Architecture decisions and tradeoffs
 
@@ -503,7 +521,7 @@ The catalog contains **308 products**: eight preserved originals plus 30 synthet
 families: dresses, shirts, pants, shoes, headphones, earbuds, bottles, mugs, sunglasses, and backpacks.
 Synthetic apparel covers women, men, and kids. Examples are labeled ShopSense Sample; an AirPods query
 maps to the earbuds type and does not establish genuine Apple inventory. Fifty original local SVG
-illustrations are reused across the 300 additions. The original remote image records remain unchanged.
+illustrations are reused across the 300 additions. The eight original seed products now also use bundled illustrations.
 
 ```mermaid
 flowchart LR
@@ -714,7 +732,7 @@ new placement database table, merchant inventory feed, or schema/RLS migration i
 
 The three local Pexels photographs and their provenance cover matching black shirts, women's black
 dresses, and black headphones. They are clearly labeled style references. The remaining merchandise
-is illustrative artwork or preserved original remote imagery. A production catalog needs licensed
+is bundled illustrative artwork. A production catalog needs licensed
 merchant SKU assets and controlled image import/storage; current photos do not establish stock or
 a retailer partnership.
 
