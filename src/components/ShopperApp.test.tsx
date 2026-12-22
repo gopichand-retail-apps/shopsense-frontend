@@ -34,7 +34,7 @@ describe("ShopperApp boot and discovery", () => {
     expect(await screen.findByRole("heading", { name: model.copy.catalogTitle, level: 2 })).toBeVisible();
     expect(await screen.findByText(model.copy.serviceConnected)).toBeVisible();
     expect(screen.getByRole("searchbox", { name: model.copy.searchLabel })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Saved list 1/ })).toBeVisible();
+    expect(await screen.findByRole("button", { name: /Saved list 1/ })).toBeVisible();
     expect(document.title).toBe(`${model.app.name} | ${model.app.descriptor}`);
     expect(document.documentElement.lang).toBe("en");
     expect(document.querySelector('meta[name="description"]')).toHaveAttribute(
@@ -270,7 +270,7 @@ describe("ShopperApp boot and discovery", () => {
     await screen.findByRole("heading", { name: model.copy.catalogTitle, level: 2 });
     expect(screen.getByRole("button", { name: /^Saved list$/ })).toBeVisible();
     expect(document.querySelectorAll('meta[name="description"]')).toHaveLength(1);
-    expect(description.content).toBe(envelope.data.app.description);
+    await waitFor(() => expect(description.content).toBe(envelope.data.app.description));
   });
 
   it("shows the searching status while the API request is pending", async () => {
