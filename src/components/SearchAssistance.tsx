@@ -2,6 +2,12 @@
 
 import { copy, type PublicModel, type SearchResult } from "@/lib/model";
 
+function providerLabelKey(provider?: string) {
+  if (provider === "ollama") return "ollamaProviderLabel";
+  if (provider === "omniroute") return "omnirouteProviderLabel";
+  return "geminiProviderLabel";
+}
+
 export function SearchAssistance({ model, available }: { model: PublicModel; available: boolean }) {
   return (
     <div className="search-assistance">
@@ -23,9 +29,7 @@ export function SearchAssistanceStatus({ model, result }: { model: PublicModel; 
     <p className="assistance-status" role="status" data-provider={result.assistance?.provider ?? "local"}>
       <span>{copy(model, key)}</span>
       {status === "assisted" && (
-        <strong className="provider-label">
-          {copy(model, result.assistance?.provider === "ollama" ? "ollamaProviderLabel" : "geminiProviderLabel")}
-        </strong>
+        <strong className="provider-label">{copy(model, providerLabelKey(result.assistance?.provider))}</strong>
       )}
     </p>
   );

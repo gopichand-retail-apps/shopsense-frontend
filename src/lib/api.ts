@@ -51,7 +51,7 @@ const searchResultSchema = z.object({
   assistance: z
     .object({
       status: z.enum(["catalog", "assisted", "unavailable"]),
-      provider: z.enum(["local", "gemini", "ollama"]),
+      provider: z.enum(["local", "gemini", "ollama", "omniroute"]),
       reason: z
         .enum([
           "not_configured",
@@ -119,7 +119,7 @@ export function getHealth(model: PublicModel, signal?: AbortSignal) {
       service: z.string(),
       storage: z.string(),
       catalogCount: z.number().int().nonnegative().optional(),
-      ai: z.object({ available: z.boolean(), provider: z.enum(["local", "gemini", "ollama"]) }).optional(),
+      ai: z.object({ available: z.boolean(), provider: z.enum(["local", "gemini", "ollama", "omniroute"]) }).optional(),
     }),
     { signal },
   );

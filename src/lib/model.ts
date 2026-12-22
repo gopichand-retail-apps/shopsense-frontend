@@ -190,7 +190,7 @@ export type SearchResult = {
   catalog?: CatalogFreshness;
   assistance?: {
     status: "catalog" | "assisted" | "unavailable";
-    provider: "local" | "gemini" | "ollama";
+    provider: "local" | "gemini" | "ollama" | "omniroute";
     reason?: string;
   };
 };

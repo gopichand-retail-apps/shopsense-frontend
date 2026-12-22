@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { ShopperApp } from "./ShopperApp";
 import { jsonResponse, model, pathnameOf, responseForPath } from "../../tests/shopper-fixtures";
 
-function installAiFetch(status: "assisted" | "unavailable", available = true) {
+function installAiFetch(status: "assisted" | "unavailable", available = true, provider = "gemini") {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = pathnameOf(input);
     if (path === "/api/v1/health") {
@@ -13,14 +13,14 @@ function installAiFetch(status: "assisted" | "unavailable", available = true) {
           status: "ok",
           service: "shopsense-api",
           storage: "sqlite",
-          ai: { available, provider: available ? "gemini" : "local" },
+          ai: { available, provider: available ? provider : "local" },
         },
       });
     }
     const response = responseForPath(path, init);
     if (path !== "/api/v2/search") return response;
     const payload = await response.json();
-    payload.data.assistance = { status, provider: status === "assisted" ? "gemini" : "local" };
+    payload.data.assistance = { status, provider: status === "assisted" ? provider : "local" };
     return jsonResponse(payload);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -65,4 +65,14 @@ it("keeps ordinary catalog search available when AI is unconfigured", async () =
   const searchCalls = fetchMock.mock.calls.filter(([input]) => pathnameOf(input) === "/api/v2/search");
   expect(JSON.parse(String(searchCalls[0][1]?.body))).toHaveProperty("useAi", true);
   expect(screen.getByText(String(model.copy.aiSearchFallback))).toBeVisible();
+});
+
+it("credits OmniRoute, not Google, for results routed through the local gateway", async () => {
+  const user = userEvent.setup();
+  installAiFetch("assisted", true, "omniroute");
+  render(<ShopperApp />);
+  await screen.findByText(String(model.copy.aiSearchReady));
+  await user.click(screen.getByRole("button", { name: /a light pack/i }));
+  expect(await screen.findByText(String(model.copy.omnirouteProviderLabel))).toBeVisible();
+  expect(screen.queryByText(String(model.copy.geminiProviderLabel))).not.toBeInTheDocument();
 });
