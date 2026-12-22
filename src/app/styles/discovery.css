@@ -31,9 +31,10 @@
   margin: 0;
   color: var(--ink);
   font-family: "Roboto Variable", Roboto, Georgia, serif;
-  font-size: 45px;
-  font-weight: 450;
-  line-height: 0.98;
+  font-size: clamp(34px, 3.6vw, 56px);
+  font-weight: 670;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
 }
 
 .hero-copy p,
@@ -71,8 +72,10 @@
   padding: 17px 18px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 4px;
-  box-shadow: 0 8px 24px rgba(34, 56, 44, 0.035);
+  border-radius: 20px;
+  box-shadow:
+    0 2px 4px rgb(18 37 66 / 4%),
+    0 10px 28px rgb(18 37 66 / 4%);
 }
 
 .search-form > label {
@@ -86,13 +89,13 @@
 .search-input-row {
   display: flex;
   align-items: center;
-  min-height: 55px;
+  min-height: 60px;
   gap: 12px;
   padding: 0 8px 0 13px;
   color: var(--muted);
   background: var(--surface-soft);
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: 14px;
 }
 
 .search-input-row input {
@@ -151,7 +154,7 @@
 
 .search-submit:hover:not(:disabled),
 .compare-launch:hover:not(:disabled) {
-  background: #173b31;
+  background: #612b19;
 }
 
 .search-submit:disabled,
@@ -178,7 +181,7 @@
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
   gap: 14px;
-  padding: 16px 0 19px;
+  padding: 10px 0 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -209,7 +212,7 @@
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 12px;
   font-size: 10px;
 }
 
@@ -250,7 +253,7 @@
   color: var(--ink);
   font-family: "Roboto Variable", Georgia, serif;
   font-size: 25px;
-  font-weight: 450;
+  font-weight: 670;
   line-height: 1.1;
 }
 
@@ -357,10 +360,11 @@
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
-  margin: 18px 0 8px;
+  margin: 12px 0 0;
   padding: 12px 0 0;
   border: 0;
   border-top: 1px solid var(--line);
+  padding-top: 4px;
 }
 
 .search-filters legend {
@@ -383,7 +387,7 @@
   color: var(--ink);
   background: var(--surface-soft);
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: 9px;
 }
 
 .search-assistance p,
@@ -436,12 +440,12 @@
 }
 
 .store-guide {
-  margin: 16px 0;
-  padding: 14px;
+  margin: 12px 0;
+  padding: 12px 16px;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 12px;
   font-size: 13px;
 }
 
@@ -489,4 +493,35 @@
   padding: 12px;
   text-align: center;
   border-bottom: 2px dashed var(--line-strong);
+}
+
+.hero-copy h1 {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.2em;
+}
+.hero-copy h1 span:last-child {
+  color: var(--forest);
+}
+.search-input-row .search-submit {
+  border-radius: 10px;
+  min-height: 44px;
+}
+@media (min-width: 821px) {
+  .discovery-hero {
+    align-items: center;
+  }
+  .discovery-hero::after {
+    content: "";
+    flex: 0 0 clamp(180px, 21vw, 340px);
+    aspect-ratio: 3;
+    background:
+      url("/catalog/backpack-navy.svg") left center/33% auto no-repeat,
+      url("/catalog/headphones-red.svg") center/33% auto no-repeat,
+      url("/catalog/shoes-green.svg") right center/33% auto no-repeat;
+    border-radius: 18px;
+  }
+  .hero-copy p {
+    margin-top: 8px;
+  }
 }
