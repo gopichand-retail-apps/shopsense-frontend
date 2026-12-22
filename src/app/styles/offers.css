@@ -23,7 +23,7 @@
   color: var(--ink);
   background: var(--surface-soft);
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: 9px;
   font-size: 14px;
 }
 
@@ -35,7 +35,7 @@
 
 .search-filters .stock-filter {
   display: flex;
-  flex: 1 1 100%;
+  flex: 1 1 178px;
   align-items: center;
   gap: 10px;
   min-height: 44px;
@@ -319,5 +319,19 @@
 
   .staff-panel h1 {
     font-size: 26px;
+  }
+}
+
+@media (min-width: 821px) {
+  .search-panel .location-picker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    max-width: 100%;
+  }
+  .location-picker select {
+    width: auto;
+    max-width: 70%;
   }
 }

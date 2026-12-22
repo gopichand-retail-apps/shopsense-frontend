@@ -1,7 +1,7 @@
 .product-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: clamp(12px, 1.4vw, 20px);
 }
 
 .product-card {
@@ -9,10 +9,11 @@
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 18px;
   transition:
     border-color 150ms ease,
     transform 150ms ease;
+  box-shadow: 0 5px 20px rgb(42 32 54 / 4%);
 }
 
 .product-card:hover {
